@@ -30,7 +30,8 @@ import Testing
 /// 실제로 일꾼 프로세스를 띄워 같은 결과가 나오는지. `swift build`로 만든 실행 파일이 있어야 한다.
 @Test(.enabled(if: workerBinary != nil))
 func workerProcessMatchesInProcessRecognition() async throws {
-    let image = try #require(sample("mixed-ko-en"))
+    // 한글이 확실한 샘플 — 일본어·중국어 두 번째 읽기 모델을 처음 불러오는 시간(빌드 직후 수십 초)에 걸리지 않게
+    let image = try #require(sample("ko-paragraph"))
     let worker = OCRWorker(executable: workerBinary)
     defer { worker.shutDown() }
     let local = try await TextRecognizer.recognize(image, lineMode: .keep)

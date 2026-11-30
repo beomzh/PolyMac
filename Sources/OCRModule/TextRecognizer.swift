@@ -40,11 +40,11 @@ public enum TextRecognizer {
                     let first = textRequest(options.languages, automatic: false, options: options)
                     try handler.perform([first, barcodeRequest])
                     var observations = first.results ?? []
-                    if !options.fallbackLanguages.isEmpty, !containsHangul(observations) {
+                    if !options.fallbackLanguages.isEmpty, !clearlyKorean(observations) {
                         let second = textRequest(options.fallbackLanguages, automatic: true, options: options)
                         // 새 핸들러로 — 같은 핸들러에 자동 판별 요청을 이어 보내면 Vision 안에서 멈춘 적이 있다
                         try VNImageRequestHandler(cgImage: input, options: [:]).perform([second])
-                        if let better = second.results, containsKanaOrHan(better) { observations = better }
+                        if let better = second.results, prefersSecondPass(first: observations, second: better) { observations = better }
                     }
                     let codes = (barcodeRequest.results ?? []).compactMap(\.payloadStringValue)
                     // 기호 정리는 줄을 잇기 전에 — 이은 뒤에 하면 줄 맨 앞 글머리표가 줄 가운데로 와서 가운뎃점이 된다
@@ -72,17 +72,47 @@ public enum TextRecognizer {
         return request
     }
 
-    static func containsHangul(_ observations: [VNRecognizedTextObservation]) -> Bool {
-        observations.contains { ($0.topCandidates(1).first?.string ?? "").unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) || (0x3131...0x318E).contains($0.value) } }
+    /// 한국어 글이 확실해서 두 번째 읽기가 필요 없는지: 한글이 20자 넘고, 글자의 절반 이상이며, 확신도가 낮지 않다.
+    /// 일본어·중국어를 한국어 모델로 읽으면 "B##+ㅊ피Z뽑치to"처럼 한글 찌꺼기가 조금 섞여 나와서 한글이 있다는 것만으로는 부족하다.
+    static func clearlyKorean(_ observations: [VNRecognizedTextObservation]) -> Bool {
+        let text = joined(observations)
+        let hangul = count(text, isHangul)
+        return hangul >= 20 && hangul * 2 >= letters(text) && confidence(observations) >= 0.5
     }
 
-    /// 가나(일본어) 또는 한자(중국어·일본어)가 있는지
-    static func containsKanaOrHan(_ observations: [VNRecognizedTextObservation]) -> Bool {
-        observations.contains { observation in
-            (observation.topCandidates(1).first?.string ?? "").unicodeScalars.contains {
-                (0x3040...0x30FF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) || (0x3400...0x4DBF).contains($0.value)
-            }
-        }
+    /// 두 번째 읽기(일본어·중국어)를 쓸지: 가나·한자가 첫 번째 읽기의 한글보다 많고, 글자의 4분의 1 이상
+    /// (코드 한 줄에 한자 하나가 잘못 끼는 정도로는 바꾸지 않는다)
+    static func prefersSecondPass(first: [VNRecognizedTextObservation], second: [VNRecognizedTextObservation]) -> Bool {
+        let secondText = joined(second)
+        let kanaOrHan = count(secondText, isKanaOrHan)
+        return kanaOrHan > count(joined(first), isHangul) && kanaOrHan * 4 >= letters(secondText)
+    }
+
+    private static func joined(_ observations: [VNRecognizedTextObservation]) -> String {
+        observations.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+    }
+
+    /// 글자 수로 가중한 평균 확신도
+    private static func confidence(_ observations: [VNRecognizedTextObservation]) -> Float {
+        let candidates = observations.compactMap { $0.topCandidates(1).first }
+        let total = candidates.reduce(0) { $0 + $1.string.count }
+        guard total > 0 else { return 0 }
+        return candidates.reduce(Float(0)) { $0 + $1.confidence * Float($1.string.count) } / Float(total)
+    }
+
+    private static func count(_ text: String, _ match: (UInt32) -> Bool) -> Int {
+        text.unicodeScalars.reduce(0) { $0 + (match($1.value) ? 1 : 0) }
+    }
+
+    private static func letters(_ text: String) -> Int {
+        text.unicodeScalars.reduce(0) { $0 + (CharacterSet.letters.contains($1) ? 1 : 0) }
+    }
+
+    static func isHangul(_ v: UInt32) -> Bool { (0xAC00...0xD7A3).contains(v) || (0x3131...0x318E).contains(v) }
+
+    /// 가나(일본어) 또는 한자(중국어·일본어)
+    static func isKanaOrHan(_ v: UInt32) -> Bool {
+        (0x3040...0x30FF).contains(v) || (0x4E00...0x9FFF).contains(v) || (0x3400...0x4DBF).contains(v)
     }
 
     /// 고품질 보간으로 키운다

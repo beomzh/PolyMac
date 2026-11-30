@@ -13,6 +13,20 @@ public enum TranslationDirection {
         let letters = sample.unicodeScalars.filter(CharacterSet.letters.contains)
         let hangul = letters.filter { (0xAC00...0xD7A3).contains($0.value) }.count
         if hangul * 5 >= letters.count, hangul > 0 { return "ko" }
+        // 한자·가나가 글자의 4분의 1 이상이면 (영어 낱말이 섞인 글도) 가나로 일본어를 가른다. 판별기는 가나 없는 번체 글도 일본어로 보곤 해서
+        // 중국어는 간체·번체 둘 중에서만 고르게 한다.
+        let kana = letters.filter { (0x3040...0x30FF).contains($0.value) }.count
+        let han = letters.filter { (0x4E00...0x9FFF).contains($0.value) || (0x3400...0x4DBF).contains($0.value) }.count
+        if (kana + han) * 4 >= letters.count, kana + han > 0 {
+            if kana > 0 { return "ja" }
+            let chinese = NLLanguageRecognizer()
+            chinese.languageConstraints = [.simplifiedChinese, .traditionalChinese]
+            // 한자만 넘긴다 — 영어 낱말이 섞이면 번체 글도 간체로 보곤 한다
+            chinese.processString(String(String.UnicodeScalarView(sample.unicodeScalars.filter {
+                (0x4E00...0x9FFF).contains($0.value) || (0x3400...0x4DBF).contains($0.value) || (0x3000...0x303F).contains($0.value) || (0xFF00...0xFFEF).contains($0.value)
+            })))
+            return chinese.dominantLanguage?.rawValue ?? "zh-Hans"
+        }
         let recognizer = NLLanguageRecognizer()
         recognizer.languageHints = [.english: 0.7, .korean: 0.1, .japanese: 0.1, .simplifiedChinese: 0.1]
         recognizer.processString(sample)

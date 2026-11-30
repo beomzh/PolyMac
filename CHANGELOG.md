@@ -2,6 +2,15 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-11-30 14:38]
+- [Fixed] - Sources/OCRModule/TextRecognizer.swift `clearlyKorean`, `prefersSecondPass`: Japanese and Chinese captures were read as Korean and translated as Korean, because the Korean-first pass returns a few stray Hangul letters for them and any Hangul skipped the Japanese/Chinese pass; now the second pass is skipped only for clearly Korean text and wins when it has more kana and Han than the first pass has Hangul
+- [Fixed] - Sources/OCRModule/TextTranslator.swift `TranslationDirection.source`: Traditional Chinese was detected as Japanese and mixed Traditional text as Simplified; kana now decides Japanese, and the script is chosen between Simplified and Traditional from the Han characters only
+- [Added] - scripts/make-ocr-samples.swift, Tests/OCRSamples: ja-mixed, ja-news, zh-hans-mixed, zh-hant-mixed samples (Japanese and Chinese mixed with English, and a Mincho font)
+- [Added] - Tests/OCRModuleTests/TranslationDirectionTests.swift `detectsJapaneseAndChinese`: Japanese, Simplified and Traditional source detection, also with English words mixed in
+- [Changed] - Tests/OCRModuleTests/OCRWorkerTests.swift: the worker test uses a clearly Korean sample so it doesn't wait on loading the Japanese/Chinese model
+- [Changed] - docs/OCR-BENCH.md, docs/OCR-BENCH.ko.md: the stray-Hangul finding and the new numbers
+- [Changed] - VERSION: 1.1.3
+
 [2026-11-27 13:48]
 - [Changed] - CHANGELOG.md: record the PR #50 (feat/ja-zh-languages) push
 

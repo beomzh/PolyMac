@@ -34,6 +34,11 @@ let samples: [Sample] = [
     Sample(name: "ja-body", text: "クリップボード履歴は暗号化して保存します。設定からいつでも消去できます。", font: "HiraginoSans-W3"),
     Sample(name: "zh-hans-body", text: "剪贴板历史会加密保存。可以随时在设置中清除。", font: "PingFangSC-Regular"),
     Sample(name: "zh-hant-body", text: "剪貼簿歷史會加密儲存。可以隨時在設定中清除。", font: "PingFangTC-Regular"),
+    // 한국어 모델이 한글 찌꺼기를 내놓던 글 — 두 번째 읽기를 건너뛰지 않는지 본다
+    Sample(name: "ja-mixed", text: "PolyMac 1.1 は macOS 14 以降で動作します。詳しくは GitHub の README を見てください。", font: "HiraginoSans-W3"),
+    Sample(name: "ja-news", text: "政府は来年度の予算案を閣議決定した。\n社会保障費は過去最大となり、\n防衛費も大幅に増えた。", font: "HiraginoMinchoProN-W3", size: 16),
+    Sample(name: "zh-hans-mixed", text: "PolyMac 1.1 支持 macOS 14 及以上版本。详情请参阅 GitHub 上的 README。", font: "PingFangSC-Regular"),
+    Sample(name: "zh-hant-mixed", text: "PolyMac 1.1 支援 macOS 14 以上版本。詳情請參閱 GitHub 上的 README。", font: "PingFangTC-Regular"),
     Sample(name: "english", text: "The quick brown fox jumps over the lazy dog. Version 2.4.1 (build 1187)", font: "HelveticaNeue"),
     // 큰 캡처 (약 2000×1700 px) — 정확도와 함께 키워 읽을 때 걸리는 시간을 본다
     Sample(name: "ko-long", text: (1...3).map { n in

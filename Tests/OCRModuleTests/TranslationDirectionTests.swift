@@ -12,6 +12,16 @@ import Testing
         #expect(TranslationDirection.source(of: "Swift로 macOS 앱을 만들고 GitHub에 올립니다") == "ko")
     }
 
+    /// 판별기는 가나 없는 번체 글을 일본어로 보곤 한다 — 가나가 있으면 일본어, 없으면 간체·번체 중에서
+    @Test func detectsJapaneseAndChinese() {
+        #expect(TranslationDirection.source(of: "今日はとても良い天気です。公園を散歩しました。") == "ja")
+        #expect(TranslationDirection.source(of: "PolyMac 1.1 は macOS 14 以降で動作します。") == "ja")
+        #expect(TranslationDirection.source(of: "剪贴板历史会加密保存。可以随时在设置中清除。") == "zh-Hans")
+        #expect(TranslationDirection.source(of: "剪貼簿歷史會加密儲存。可以隨時在設定中清除。") == "zh-Hant")
+        #expect(TranslationDirection.source(of: "台北今天天氣晴朗，最高溫度二十度。") == "zh-Hant")
+        #expect(TranslationDirection.source(of: "PolyMac 1.1 支援 macOS 14 以上版本。詳情請參閱 GitHub 上的 README。") == "zh-Hant")
+    }
+
     @Test func shortEnglishStaysEnglish() {
         #expect(TranslationDirection.source(of: "Settings") == "en")
         #expect(TranslationDirection.source(of: "Open Menu") == "en")
