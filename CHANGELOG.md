@@ -2,6 +2,9 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-11-30 14:40]
+- [Changed] - CHANGELOG.md: record the PR #51 (fix/ja-zh-ocr-translate) push
+
 [2026-11-30 14:38]
 - [Fixed] - Sources/OCRModule/TextRecognizer.swift `clearlyKorean`, `prefersSecondPass`: Japanese and Chinese captures were read as Korean and translated as Korean, because the Korean-first pass returns a few stray Hangul letters for them and any Hangul skipped the Japanese/Chinese pass; now the second pass is skipped only for clearly Korean text and wins when it has more kana and Han than the first pass has Hangul
 - [Fixed] - Sources/OCRModule/TextTranslator.swift `TranslationDirection.source`: Traditional Chinese was detected as Japanese and mixed Traditional text as Simplified; kana now decides Japanese, and the script is chosen between Simplified and Traditional from the Han characters only
