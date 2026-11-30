@@ -416,8 +416,10 @@ private final class PinCanvasView: NSView, NSDraggingSource {
             let tool = pin.markupBar?.selectedTool
             let point = basePoint(event)
             textEditor.updateHover(at: tool == .text ? point : nil, color: pin.markupBar?.color ?? .systemRed)
-            if tool == nil || tool == .text {
-                (textEditor.cursor(at: point) ?? (tool == .text ? .iBeam : .arrow)).set()
+            if let cursor = AnnotationTool.editsMarks(tool) ? textEditor.cursor(at: point, tool: tool) : nil {
+                cursor.set()
+            } else {
+                (tool == nil ? NSCursor.arrow : tool == .text ? .iBeam : .crosshair).set()
             }
             return
         }
@@ -474,8 +476,8 @@ private final class PinCanvasView: NSView, NSDraggingSource {
         if let pin, pin.isEditingMarkup {
             let tool = pin.markupBar?.selectedTool
             let color = pin.markupBar?.color ?? .systemRed
-            if tool == nil || tool == .text {
-                switch textEditor.press(at: basePoint(event), clickCount: event.clickCount) {
+            if AnnotationTool.editsMarks(tool) {
+                switch textEditor.press(at: basePoint(event), clickCount: event.clickCount, tool: tool) {
                 case .edit:
                     textEditor.editSelected()
                     return
@@ -555,9 +557,11 @@ private final class PinCanvasView: NSView, NSDraggingSource {
         }
         textEditor.released()
         guard let finished = drawing else { return }
-        if finished.isMeaningful {
+        if finished.isMeaningful, let pin {
             textEditor.willChange()
-            pin?.annotations.append(finished)
+            pin.annotations.append(finished)
+            // 그린 상자는 바로 골라 둔다 — 손잡이로 크기를 고치거나 옮길 수 있게
+            if finished.isBox { textEditor.select(pin.annotations.count - 1) }
         }
         drawing = nil
         needsDisplay = true

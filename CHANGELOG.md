@@ -2,6 +2,17 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-11-30 15:35]
+- [Changed] - CHANGELOG.md: record the PR #52 (feat/edit-shapes) push
+
+[2026-11-30 15:35]
+- [Added] - Sources/PolyMacCore/AnnotationTextEditor.swift `BoxHandle`, `hit`, `boxResized`: rectangles and mosaics can be selected, moved, resized from eight handles and deleted after drawing, the same way as text; a rectangle is picked by its border so dragging inside it still moves the capture area, a mosaic by its inside
+- [Changed] - Sources/PolyMacCore/SelectionView.swift, Sources/CaptureModule/PinPanel.swift: a box you just drew stays selected so its handles show at once; with the rectangle or mosaic tool held, clicking an existing one of the same kind grabs it instead of drawing a new one
+- [Changed] - Sources/PolyMacCore/Annotation.swift `AnnotationTool.title`, Sources/PolyMacL10n/Catalog+ja.swift, Catalog+zhHans.swift, Catalog+zhHant.swift: rectangle and mosaic tooltips explain moving, resizing and deleting
+- [Added] - Tests/PolyMacCoreTests/AnnotationTextEditorTests.swift: box handles, border and inside hit tests, resize with undo, move and delete
+- [Changed] - README.md, README.ko.md: the capture toolbar row for boxes
+- [Changed] - VERSION: 1.1.4
+
 [2026-11-30 14:40]
 - [Changed] - CHANGELOG.md: record the PR #51 (fix/ja-zh-ocr-translate) push
 
