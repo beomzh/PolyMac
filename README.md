@@ -121,7 +121,7 @@ Then run `scripts/build-app.sh --install` → [reset permissions](#troubleshooti
 
 | Tool | Key |
 |---|---|
-| Box / arrow / pen | `R` / `A` / `P` (press again to deselect) |
+| Box / arrow / pen | `R` / `A` / `P` (press again to deselect). A box you just drew stays selected: drag its handles to resize it, drag its border to move it, `⌫` to delete. Later, click its border with no tool or the box tool to select it again (a mosaic: click inside it) |
 | Text / mosaic / numbers | `E` / `M` / `N` — text is typed right where you click. Hover to see a faint preview of where it goes, or double-click inside the area without choosing a tool. `↩` done, `⇧↩` new line, `Esc` cancel. Drag placed text to move it, drag a corner to resize, double-click to edit, `⌫` to delete (arrow keys move 1px, `⇧` 10px). Mosaic: drag over what to hide. Numbers: 1, 2, 3… on each click |
 | Color | The 8 dots on the toolbar or `1`–`8` — red (default), orange, yellow, green, blue, purple, black, white |
 | Undo | `⌘Z` |

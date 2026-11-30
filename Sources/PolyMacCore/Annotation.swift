@@ -18,13 +18,18 @@ public enum AnnotationTool: String, CaseIterable, Sendable {
 
     var title: String {
         switch self {
-        case .rectangle: return L("사각형 (R)", "Rectangle (R)")
+        case .rectangle: return L("사각형 (R) — 드래그해 그리기. 테두리를 끌어 옮기고, 손잡이로 크기 조절, ⌫ 지우기", "Rectangle (R) — drag to draw. Drag the border to move, handles to resize, ⌫ to delete")
         case .arrow: return L("화살표 (A)", "Arrow (A)")
         case .pen: return L("펜 (P)", "Pen (P)")
         case .text: return L("글자 (E) — 누른 곳에 입력. 글자를 끌어 옮기고, 모서리로 크기 조절, 두 번 눌러 고치기, ⌫ 지우기", "Text (E) — click to type. Drag to move, corners to resize, double-click to edit, ⌫ to delete")
-        case .mosaic: return L("모자이크 (M) — 가릴 곳을 드래그", "Mosaic (M) — drag over what to hide")
+        case .mosaic: return L("모자이크 (M) — 가릴 곳을 드래그. 끌어 옮기고, 손잡이로 크기 조절, ⌫ 지우기", "Mosaic (M) — drag over what to hide. Drag to move, handles to resize, ⌫ to delete")
         case .number: return L("번호 (N) — 클릭할 때마다 1, 2, 3…", "Number (N) — each click adds 1, 2, 3…")
         }
+    }
+
+    /// 이 도구를 든 채로 이미 그린 표시를 고를 수 있는지 (도구 없음·글자·사각형·모자이크)
+    public static func editsMarks(_ tool: AnnotationTool?) -> Bool {
+        tool == nil || tool == .text || tool == .rectangle || tool == .mosaic
     }
 
     /// 드래그하지 않고 클릭 한 번으로 놓는 도구

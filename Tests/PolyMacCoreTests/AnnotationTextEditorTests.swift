@@ -143,3 +143,55 @@ private func inkBox(_ rep: NSBitmapImageRep) -> CGRect? {
     return CGRect(x: CGFloat(minX) / factor, y: rep.size.height - CGFloat(maxY + 1) / factor,
                   width: CGFloat(maxX - minX + 1) / factor, height: CGFloat(maxY - minY + 1) / factor)
 }
+
+// MARK: - 상자 (사각형·모자이크)
+
+private func box(_ tool: AnnotationTool = .rectangle, from a: CGPoint = CGPoint(x: 100, y: 100), to b: CGPoint = CGPoint(x: 200, y: 160)) -> Annotation {
+    var mark = Annotation(tool: tool, start: a, color: .systemRed)
+    mark.extend(to: b)
+    return mark
+}
+
+@Test func boxHandlesMoveOnlyTheirEdges() {
+    let mark = box()
+    #expect(mark.boxResized(from: .right, to: CGPoint(x: 250, y: 0)).rect == CGRect(x: 100, y: 100, width: 150, height: 60))
+    #expect(mark.boxResized(from: .top, to: CGPoint(x: 0, y: 200)).rect == CGRect(x: 100, y: 100, width: 100, height: 100))
+    #expect(mark.boxResized(from: .bottomLeft, to: CGPoint(x: 80, y: 90)).rect == CGRect(x: 80, y: 90, width: 120, height: 70))
+    // 맞은편을 넘어가면 뒤집힌다
+    #expect(mark.boxResized(from: .left, to: CGPoint(x: 230, y: 0)).rect == CGRect(x: 200, y: 100, width: 30, height: 60))
+}
+
+@MainActor @Test func rectangleIsHitOnItsBorderAndMosaicInside() {
+    let marks = [box(), box(.mosaic, from: CGPoint(x: 300, y: 100), to: CGPoint(x: 350, y: 150))]
+    #expect(AnnotationTextEditor.hit(marks, at: CGPoint(x: 101, y: 130), tool: nil) == 0)
+    #expect(AnnotationTextEditor.hit(marks, at: CGPoint(x: 150, y: 130), tool: nil) == nil) // 사각형 안쪽은 비워 둔다
+    #expect(AnnotationTextEditor.hit(marks, at: CGPoint(x: 325, y: 125), tool: nil) == 1)
+    // 도구를 들고 있으면 같은 종류만
+    #expect(AnnotationTextEditor.hit(marks, at: CGPoint(x: 101, y: 130), tool: .rectangle) == 0)
+    #expect(AnnotationTextEditor.hit(marks, at: CGPoint(x: 101, y: 130), tool: .mosaic) == nil)
+    #expect(AnnotationTextEditor.hit(marks, at: CGPoint(x: 101, y: 130), tool: .arrow) == nil)
+}
+
+@MainActor @Test func selectedBoxResizesFromHandleAndUndoes() {
+    let host = Host([box()])
+    host.editor.select(0)
+    #expect(host.editor.press(at: CGPoint(x: 201, y: 161), clickCount: 1, tool: .rectangle) == .grabbed)
+    host.editor.dragged(to: CGPoint(x: 260, y: 200))
+    host.editor.released()
+    #expect(host.marks[0].rect == CGRect(x: 100, y: 100, width: 160, height: 100))
+    #expect(host.editor.undo())
+    #expect(host.marks[0].rect == CGRect(x: 100, y: 100, width: 100, height: 60))
+}
+
+@MainActor @Test func borderDragMovesBoxAndDeleteRemovesIt() {
+    let host = Host([box()])
+    #expect(host.editor.press(at: CGPoint(x: 150, y: 101), clickCount: 1) == .grabbed)
+    host.editor.dragged(to: CGPoint(x: 170, y: 111))
+    host.editor.released()
+    #expect(host.marks[0].rect == CGRect(x: 120, y: 110, width: 100, height: 60))
+    #expect(host.editor.press(at: CGPoint(x: 150, y: 140), clickCount: 2) == .none) // 안쪽은 고르지 않음, 두 번 눌러도 글자 편집 아님
+    _ = host.editor.press(at: CGPoint(x: 121, y: 140), clickCount: 2)
+    #expect(host.editor.selected == 0)
+    #expect(host.editor.deleteSelected())
+    #expect(host.marks.isEmpty)
+}

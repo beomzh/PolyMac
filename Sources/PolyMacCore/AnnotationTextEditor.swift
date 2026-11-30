@@ -28,9 +28,26 @@ extension Annotation {
         result.points = [top, top]
         return result
     }
+
+    /// 사각형·모자이크처럼 상자 모양인 표시
+    public var isBox: Bool { tool == .rectangle || tool == .mosaic }
+
+    /// 상자의 handle 손잡이를 point로 끌었을 때. 손잡이가 붙은 변만 움직이고, 맞은편을 넘어가면 뒤집힌다.
+    func boxResized(from handle: AnnotationTextEditor.BoxHandle, to point: CGPoint) -> Annotation {
+        let box = rect
+        var minX = box.minX, maxX = box.maxX, minY = box.minY, maxY = box.maxY
+        if handle.movesLeft { minX = point.x }
+        if handle.movesRight { maxX = point.x }
+        if handle.movesBottom { minY = point.y }
+        if handle.movesTop { maxY = point.y }
+        var result = self
+        result.points = [CGPoint(x: min(minX, maxX), y: min(minY, maxY)), CGPoint(x: max(minX, maxX), y: max(minY, maxY))]
+        return result
+    }
 }
 
-/// 캡처·핀에서 같이 쓰는 글자 표시 편집: 놓을 자리 미리 보기, 고르기, 옮기기, 크기 바꾸기, 고쳐 쓰기, 지우기, 되돌리기.
+/// 캡처·핀에서 같이 쓰는 표시 편집: 글자(놓을 자리 미리 보기, 고쳐 쓰기)와 상자(사각형·모자이크)를
+/// 고르고, 옮기고, 크기를 바꾸고, 지우고, 되돌린다. 사각형은 테두리를, 모자이크는 안쪽을 눌러 고른다.
 /// 좌표는 표시 좌표(annotation). 화면 좌표로 바꾸는 일과 표시 목록은 쓰는 쪽이 넘겨준다.
 @MainActor
 public final class AnnotationTextEditor {
@@ -40,6 +57,20 @@ public final class AnnotationTextEditor {
         var isTop: Bool { self == .topLeft || self == .topRight }
     }
 
+    /// 상자의 손잡이: 모서리 넷, 변 가운데 넷
+    public enum BoxHandle: CaseIterable {
+        case topLeft, top, topRight, right, bottomRight, bottom, bottomLeft, left
+        var movesLeft: Bool { self == .topLeft || self == .left || self == .bottomLeft }
+        var movesRight: Bool { self == .topRight || self == .right || self == .bottomRight }
+        var movesTop: Bool { self == .topLeft || self == .top || self == .topRight }
+        var movesBottom: Bool { self == .bottomLeft || self == .bottom || self == .bottomRight }
+
+        func point(in box: CGRect) -> CGPoint {
+            CGPoint(x: movesLeft ? box.minX : movesRight ? box.maxX : box.midX,
+                    y: movesBottom ? box.minY : movesTop ? box.maxY : box.midY)
+        }
+    }
+
     public enum Press {
         case none, grabbed, edit
     }
@@ -47,6 +78,7 @@ public final class AnnotationTextEditor {
     private enum Grab {
         case move(Annotation, from: CGPoint)
         case resize(Annotation, Corner)
+        case resizeBox(Annotation, BoxHandle)
     }
 
     private weak var view: NSView?
@@ -122,6 +154,43 @@ public final class AnnotationTextEditor {
         annotations.indices.last { annotations[$0].tool == .text && AnnotationRenderer.textBounds(annotations[$0]).insetBy(dx: -4, dy: -4).contains(point) }
     }
 
+    /// tool 도구를 들고 있을 때 고를 수 있는 표시인지: 도구 없음 = 전부, 글자 도구 = 글자, 사각형·모자이크 도구 = 같은 종류
+    static func editable(_ annotation: Annotation, with tool: AnnotationTool?) -> Bool {
+        switch tool {
+        case nil: return annotation.tool == .text || annotation.isBox
+        case .text?, .rectangle?, .mosaic?: return annotation.tool == tool
+        default: return false
+        }
+    }
+
+    /// 맨 위에 있는 표시부터. 사각형은 테두리 근처, 모자이크는 안쪽, 글자는 글자 영역.
+    static func hit(_ annotations: [Annotation], at point: CGPoint, tool: AnnotationTool?, tolerance: CGFloat = 5) -> Int? {
+        annotations.indices.last { index in
+            let a = annotations[index]
+            guard editable(a, with: tool) else { return false }
+            switch a.tool {
+            case .text:
+                return AnnotationRenderer.textBounds(a).insetBy(dx: -4, dy: -4).contains(point)
+            case .rectangle:
+                let band = a.lineWidth / 2 + tolerance
+                return a.rect.insetBy(dx: -band, dy: -band).contains(point) && !a.rect.insetBy(dx: band, dy: band).contains(point)
+            case .mosaic:
+                return a.rect.contains(point)
+            default:
+                return false
+            }
+        }
+    }
+
+    static func boxHandle(of box: CGRect, at point: CGPoint, tolerance: CGFloat) -> BoxHandle? {
+        // 작은 상자에서는 모서리가 변보다 먼저
+        let ordered: [BoxHandle] = [.topLeft, .topRight, .bottomRight, .bottomLeft, .top, .right, .bottom, .left]
+        return ordered.first { handle in
+            let p = handle.point(in: box)
+            return abs(point.x - p.x) <= tolerance && abs(point.y - p.y) <= tolerance
+        }
+    }
+
     static func corner(of box: CGRect, at point: CGPoint, tolerance: CGFloat) -> Corner? {
         Corner.allCases.first { corner in
             let x = corner.isLeft ? box.minX : box.maxX, y = corner.isTop ? box.maxY : box.minY
@@ -129,15 +198,43 @@ public final class AnnotationTextEditor {
         }
     }
 
-    private var selectedBox: CGRect? {
+    private var selectedAnnotation: Annotation? {
         let annotations = get()
         guard let selected, annotations.indices.contains(selected) else { return nil }
-        return AnnotationRenderer.textBounds(annotations[selected])
+        return annotations[selected]
     }
 
-    public func cursor(at point: CGPoint) -> NSCursor? {
+    private var selectedBox: CGRect? {
+        selectedAnnotation.map { $0.isBox ? $0.rect : AnnotationRenderer.textBounds($0) }
+    }
+
+    /// 고른 상자의 손잡이 (글자면 nil)
+    private func boxHandle(at point: CGPoint) -> BoxHandle? {
+        guard let a = selectedAnnotation, a.isBox else { return nil }
+        return Self.boxHandle(of: a.rect, at: point, tolerance: handleSize)
+    }
+
+    public func cursor(at point: CGPoint, tool: AnnotationTool? = nil) -> NSCursor? {
         if case .some = grab { return .closedHand }
-        if let box = selectedBox, let corner = Self.corner(of: box, at: point, tolerance: handleSize) {
+        if let handle = boxHandle(at: point) {
+            switch handle {
+            case .left, .right: return .resizeLeftRight
+            case .top, .bottom: return .resizeUpDown
+            default:
+                if #available(macOS 15.0, *) {
+                    let position: NSCursor.FrameResizePosition
+                    switch handle {
+                    case .topLeft: position = .topLeft
+                    case .topRight: position = .topRight
+                    case .bottomLeft: position = .bottomLeft
+                    default: position = .bottomRight
+                    }
+                    return .frameResize(position: position, directions: .all)
+                }
+                return .crosshair
+            }
+        }
+        if let box = selectedBox, selectedAnnotation?.tool == .text, let corner = Self.corner(of: box, at: point, tolerance: handleSize) {
             if #available(macOS 15.0, *) {
                 let position: NSCursor.FrameResizePosition
                 switch corner {
@@ -150,7 +247,7 @@ public final class AnnotationTextEditor {
             }
             return .crosshair
         }
-        return Self.hitText(get(), at: point) == nil ? nil : .openHand
+        return Self.hit(get(), at: point, tool: tool, tolerance: handleSize) == nil ? nil : .openHand
     }
 
     /// 글자 도구로 눌렀을 때 글자가 놓일 자리를 흐리게 보여 준다. nil이면 지운다.
@@ -163,18 +260,25 @@ public final class AnnotationTextEditor {
 
     // MARK: - 마우스 · 키
 
-    public func press(at point: CGPoint, clickCount: Int) -> Press {
+    /// tool: 지금 들고 있는 도구 — 그 도구로 고칠 수 있는 표시만 잡는다 (editable)
+    public func press(at point: CGPoint, clickCount: Int, tool: AnnotationTool? = nil) -> Press {
         hover = nil
-        if let box = selectedBox, let selected, let corner = Self.corner(of: box, at: point, tolerance: handleSize) {
-            begin(.resize(get()[selected], corner))
-            return .grabbed
+        if let a = selectedAnnotation, let selected, Self.editable(a, with: tool) {
+            if let handle = boxHandle(at: point) {
+                begin(.resizeBox(get()[selected], handle))
+                return .grabbed
+            }
+            if a.tool == .text, let box = selectedBox, let corner = Self.corner(of: box, at: point, tolerance: handleSize) {
+                begin(.resize(get()[selected], corner))
+                return .grabbed
+            }
         }
-        guard let hit = Self.hitText(get(), at: point) else {
+        guard let hit = Self.hit(get(), at: point, tool: tool, tolerance: handleSize) else {
             select(nil)
             return .none
         }
         select(hit)
-        if clickCount >= 2 { return .edit }
+        if clickCount >= 2, get()[hit].tool == .text { return .edit }
         begin(.move(get()[hit], from: point))
         return .grabbed
     }
@@ -196,6 +300,8 @@ public final class AnnotationTextEditor {
             annotations[selected] = start
         case .resize(let start, let corner):
             annotations[selected] = start.textResized(from: corner, to: point)
+        case .resizeBox(let start, let handle):
+            annotations[selected] = start.boxResized(from: handle, to: point)
         }
         moved = true
         set(annotations)
@@ -286,14 +392,14 @@ public final class AnnotationTextEditor {
 
     // MARK: - 그리기
 
-    /// 표시 좌표 그대로인 ctx에 고른 글자의 테두리와 모서리, 놓일 자리 미리 보기를 그린다
+    /// 표시 좌표 그대로인 ctx에 고른 표시의 테두리와 손잡이, 놓일 자리 미리 보기를 그린다
     public func draw(in ctx: CGContext) {
         if let hover {
             var ghost = Annotation(tool: .text, start: Annotation.textOrigin(click: hover.point, fontSize: AnnotationRenderer.fontSize), color: hover.color.withAlphaComponent(0.55))
             ghost.text = L("글자", "Text")
             AnnotationRenderer.draw([ghost], in: ctx)
         }
-        guard let box = selectedBox else { return }
+        guard let box = selectedBox, let annotation = selectedAnnotation else { return }
         let width = 1 / zoom(), size = handleSize
         ctx.saveGState()
         ctx.setLineWidth(width)
@@ -301,9 +407,11 @@ public final class AnnotationTextEditor {
         ctx.setLineDash(phase: 0, lengths: [4 * width, 3 * width])
         ctx.stroke(box)
         ctx.setLineDash(phase: 0, lengths: [])
-        for corner in Corner.allCases {
-            let x = corner.isLeft ? box.minX : box.maxX, y = corner.isTop ? box.maxY : box.minY
-            let handle = CGRect(x: x - size / 2, y: y - size / 2, width: size, height: size)
+        let points = annotation.isBox
+            ? BoxHandle.allCases.map { $0.point(in: box) }
+            : Corner.allCases.map { CGPoint(x: $0.isLeft ? box.minX : box.maxX, y: $0.isTop ? box.maxY : box.minY) }
+        for p in points {
+            let handle = CGRect(x: p.x - size / 2, y: p.y - size / 2, width: size, height: size)
             ctx.setFillColor(NSColor.white.cgColor)
             ctx.fill(handle)
             ctx.stroke(handle)

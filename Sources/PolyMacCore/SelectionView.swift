@@ -437,7 +437,7 @@ final class SelectionView: NSView {
     private func updateCursor(at p: NSPoint) {
         guard isSelected, editing else { NSCursor.crosshair.set(); return }
         let tool = toolbar?.selectedTool
-        if tool == nil || tool == .text, let cursor = textEditor.cursor(at: local(p)) { cursor.set(); return }
+        if AnnotationTool.editsMarks(tool), let cursor = textEditor.cursor(at: local(p), tool: tool) { cursor.set(); return }
         if tool == .text { NSCursor.iBeam.set(); return }
         if tool != nil { NSCursor.crosshair.set(); return }
         if let h = handle(at: p) {
@@ -484,8 +484,8 @@ final class SelectionView: NSView {
             // 입력 중인 글자가 있으면 다른 곳을 누를 때 확정만 한다
             if textEditor.commitInput() { return }
             let tool = toolbar?.selectedTool
-            if tool == nil || tool == .text {
-                switch textEditor.press(at: local(p), clickCount: event.clickCount) {
+            if AnnotationTool.editsMarks(tool) {
+                switch textEditor.press(at: local(p), clickCount: event.clickCount, tool: tool) {
                 case .edit:
                     textEditor.editSelected()
                     return
@@ -569,6 +569,8 @@ final class SelectionView: NSView {
             if let finished = drawing, finished.isMeaningful {
                 textEditor.willChange()
                 annotations.append(finished)
+                // 그린 상자는 바로 골라 둔다 — 손잡이로 크기를 고치거나 옮길 수 있게
+                if finished.isBox { textEditor.select(annotations.count - 1) }
             }
             drawing = nil
         case .editingText:
