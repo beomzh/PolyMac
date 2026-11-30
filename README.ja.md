@@ -7,7 +7,7 @@
 > たくさんの Mac ツールを、ひとつの軽いメニューバーアプリに。
 > Spectacle · TRex · Snipaste · AppCleaner · Maccy · Hazel ·「ターミナルで開く」を **ひとつの軽いアプリ** にまとめたオープンソースの macOS ユーティリティです。
 
-> **現在のバージョン 1.1.0** — [GitHub Releases](https://github.com/beomzh/PolyMac/releases) からダウンロードするか、Homebrew でインストールできます。
+> **現在のバージョン 1.2.0** — [GitHub Releases](https://github.com/beomzh/PolyMac/releases) からダウンロードするか、Homebrew でインストールできます。
 > このページは要約版です。ショートカットの一覧、各機能の詳しい使い方、トラブルシューティングは [英語版 README](README.md) を参照してください。
 > 一部の機能は韓国語のためのものです（韓国語ファイル名の修正など）。必要なければオフにしておけます。
 
