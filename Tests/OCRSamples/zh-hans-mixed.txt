@@ -1,0 +1,1 @@
+PolyMac 1.1 支持 macOS 14 及以上版本。详情请参阅 GitHub 上的 README。

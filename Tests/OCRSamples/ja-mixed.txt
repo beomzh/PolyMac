@@ -1,0 +1,1 @@
+PolyMac 1.1 は macOS 14 以降で動作します。詳しくは GitHub の README を見てください。
