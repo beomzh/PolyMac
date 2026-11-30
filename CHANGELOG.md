@@ -2,6 +2,10 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-11-30 15:55]
+- [Changed] - packaging/homebrew/polymac.rb: version 1.2.0 and the sha256 of PolyMac-1.2.0.zip (pushed to beomzh/homebrew-tap)
+- [Changed] - VERSION: 1.2.1, the first PATCH after the 1.2.0 release; the next tag is 1.3.0
+
 ## 1.2.0 (2026-11-30)
 [2026-11-30 15:49]
 - [Changed] - CHANGELOG.md: record the PR #53 (chore/1.2.0-release-prep) push

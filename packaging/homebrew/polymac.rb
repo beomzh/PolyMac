@@ -2,8 +2,8 @@
 # 릴리즈할 때 version·sha256을 바꿔 tap 저장소에 올린다 — docs/RELEASING.md 4-8.
 #   brew tap beomzh/tap && brew trust --cask beomzh/tap/polymac && brew install --cask beomzh/tap/polymac
 cask "polymac" do
-  version "1.1.0"
-  sha256 "169f5e79e985151f186d15de0075276c800e10602c11a2b62aef438ef6c78157"
+  version "1.2.0"
+  sha256 "c3c96371525e755accb2ecf8052e3a9c773b5f4bef3d949d85c6a568a48db1a1"
 
   url "https://github.com/beomzh/PolyMac/releases/download/v#{version}/PolyMac-#{version}.zip"
   name "PolyMac"
