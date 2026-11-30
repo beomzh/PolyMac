@@ -7,7 +7,7 @@
 > 众多 Mac 工具，集于一个轻巧的菜单栏应用。
 > 一款开源 macOS 工具，把 Spectacle · TRex · Snipaste · AppCleaner · Maccy · Hazel ·“在终端中打开” **合并成一个轻巧的应用**。
 
-> **当前版本 1.1.0** — 可从 [GitHub Releases](https://github.com/beomzh/PolyMac/releases) 下载，或用 Homebrew 安装。
+> **当前版本 1.2.0** — 可从 [GitHub Releases](https://github.com/beomzh/PolyMac/releases) 下载，或用 Homebrew 安装。
 > 本页为摘要版。快捷键列表、各功能的详细用法和故障排除请参阅 [英文 README](README.md)。
 > 部分功能是为韩文准备的（如韩文文件名修复）。不需要时可以关闭。
 
