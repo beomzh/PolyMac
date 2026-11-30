@@ -4,6 +4,9 @@ Development history, one entry per commit. For user-facing summaries see GitHub 
 
 ## 1.2.0 (2026-11-30)
 [2026-11-30 15:49]
+- [Changed] - CHANGELOG.md: record the PR #53 (chore/1.2.0-release-prep) push
+
+[2026-11-30 15:49]
 - [Changed] - VERSION: 1.2.0, released with the changes of 1.1.1 to 1.1.4 (Japanese and Chinese, OCR and translation of Japanese and Chinese, editing boxes after drawing)
 - [Changed] - README.md, README.ko.md, README.ja.md, README.zh-Hans.md, README.zh-Hant.md: current version line now 1.2.0
 
