@@ -2,6 +2,17 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-08 09:57]
+- [Fixed] - Sources/OCRModule/OCRWorker.swift `timeoutSeconds`: 30 s to 90 s, because the first OCR after macOS prepares the Vision models takes about 33 s and failed once
+- [Added] - Sources/OCRModule/OCRWorker.swift `warmUp(_:)`: read a small image in the worker and discard the text
+- [Added] - Sources/OCRModule/OCRWarmUp.swift: 20 s after each launch, have the worker read a small image so the models are ready before the first capture (skipped for measurement copies)
+- [Added] - Sources/OCRModule/TextRecognizer.swift `OCRRunner.withProgress`: show "Reading text…" when text, table or translate recognition takes over 1 s, and close only that notice when done
+- [Changed] - Sources/OCRModule/TextTranslator.swift `recognizeAndTranslate`, Sources/OCRModule/OCRModule.swift `activate`: use the progress notice and schedule the warm-up
+- [Added] - Sources/PolyMacL10n/Catalog+ja.swift, Catalog+zhHans.swift, Catalog+zhHant.swift: "Reading text…"
+- [Added] - Tests/OCRModuleTests/OCRWarmUpTests.swift: the warm-up image is readable text
+- [Changed] - docs/ARCHITECTURE.md, docs/ARCHITECTURE.ko.md: OCR cold start measurements and the fix
+- [Changed] - VERSION: 1.2.2
+
 [2026-11-30 15:55]
 - [Changed] - CHANGELOG.md: record the PR #54 (chore/1.2.0-release) push
 

@@ -13,8 +13,9 @@ public final class OCRWorker: @unchecked Sendable {
     public static let argument = "--ocr-worker"
     /// 일이 없으면 이만큼 뒤에 끝난다. 이어서 여러 번 인식할 때 모델을 다시 읽지 않게 잠깐은 남겨 둔다.
     public static let idleSeconds: TimeInterval = 60
-    /// 한 번 인식에 이보다 오래 걸리면 일꾼을 끝내고 실패로 돌린다
-    static let timeoutSeconds: TimeInterval = 30
+    /// 한 번 인식에 이보다 오래 걸리면 일꾼을 끝내고 실패로 돌린다. 새 실행 파일이 처음 인식할 때는 macOS가
+    /// 인식 모델을 준비하느라 첫 번째 읽기 약 17초 + 두 번째 읽기 약 16초가 걸린다 (2026-12-08 측정) — 그보다 넉넉하게.
+    static let timeoutSeconds: TimeInterval = 90
 
     /// 앱 번들에서 실행 중일 때만 일꾼을 쓴다. 테스트·측정 도구에서는 같은 프로세스에서 인식한다.
     public static let shared = OCRWorker(executable: Bundle.main.bundleURL.pathExtension == "app" ? Bundle.main.executableURL : nil)
@@ -53,6 +54,13 @@ public final class OCRWorker: @unchecked Sendable {
         } catch WorkerError.launchFailed {
             return try await TableRecognizer.recognize(image)
         }
+    }
+
+    /// 미리 준비: 작은 이미지를 한 번 읽어 macOS가 인식 모델을 준비하게 한다 (OCRWarmUp). 결과 글은 버린다.
+    /// 일꾼을 띄울 수 없으면 아무것도 하지 않는다 — 앱 안에서 읽으면 모델 메모리가 앱에 남는다.
+    public func warmUp(_ image: CGImage) async throws {
+        guard executable != nil else { return }
+        _ = try await send(Request(kind: .text, lineMode: OCRLineMode.keep.rawValue), image: image)
     }
 
     private func send(_ request: Request, image: CGImage) async throws -> Reply {
