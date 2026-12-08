@@ -3,6 +3,9 @@
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
 [2026-12-08 09:57]
+- [Changed] - CHANGELOG.md: record the PR #55 (fix/ocr-cold-start) push
+
+[2026-12-08 09:57]
 - [Fixed] - Sources/OCRModule/OCRWorker.swift `timeoutSeconds`: 30 s to 90 s, because the first OCR after macOS prepares the Vision models takes about 33 s and failed once
 - [Added] - Sources/OCRModule/OCRWorker.swift `warmUp(_:)`: read a small image in the worker and discard the text
 - [Added] - Sources/OCRModule/OCRWarmUp.swift: 20 s after each launch, have the worker read a small image so the models are ready before the first capture (skipped for measurement copies)
