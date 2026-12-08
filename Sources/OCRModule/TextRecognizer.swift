@@ -135,7 +135,7 @@ public enum OCRRunner {
     @discardableResult
     public static func recognizeAndCopy(_ image: CGImage) async -> Bool {
         do {
-            let text = try await OCRWorker.shared.recognizeText(image).precomposedStringWithCanonicalMapping
+            let text = try await withProgress { try await OCRWorker.shared.recognizeText(image) }.precomposedStringWithCanonicalMapping
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 Toast.show(L("글자를 찾지 못했습니다", "No text found"))
                 return false
@@ -150,6 +150,24 @@ public enum OCRRunner {
             return false
         }
     }
+
+    /// 인식이 1초 넘게 걸리면 "읽는 중" 안내를 띄우고, 끝나면 그 안내만 닫는다.
+    /// 업데이트 직후처럼 macOS가 인식 모델을 준비하는 동안(수십 초) 멈춘 것처럼 보이지 않게.
+    static func withProgress<T>(_ work: () async throws -> T) async throws -> T {
+        let shown = ProgressFlag()
+        let notice = Task { @MainActor in
+            try await Task.sleep(for: .seconds(1))
+            shown.value = true
+            Toast.show(L("글자를 읽는 중…", "Reading text…"), duration: OCRWorker.timeoutSeconds)
+        }
+        defer {
+            notice.cancel()
+            if shown.value { Toast.hide() }
+        }
+        return try await work()
+    }
+
+    private final class ProgressFlag { var value = false }
 
     /// 글 속 웹 주소마다 "열기" 단추 (누를 때만 기본 브라우저로 연다)
     static func linkActions(_ text: String) -> [Toast.Action] {
@@ -172,7 +190,7 @@ public enum OCRRunner {
             return await recognizeAndCopy(image)
         }
         do {
-            let tables = try await OCRWorker.shared.recognizeTables(image)
+            let tables = try await withProgress { try await OCRWorker.shared.recognizeTables(image) }
             guard !tables.isEmpty else {
                 Toast.show(L("표를 찾지 못해 일반 텍스트로 복사합니다", "No table found — copying as plain text"))
                 return await recognizeAndCopy(image)

@@ -18,6 +18,7 @@ public final class OCRModule: PolyMacModule {
     }
 
     public func activate() throws {
+        OCRWarmUp.schedule()
         context.hotkey("recognizeRegion", KeyCombo(kVK_ANSI_2, [.control, .shift]), L("영역 선택 → 텍스트 복사", "Select area → copy text")) {
             Task { @MainActor in
                 guard let capture = await RegionCapture.selectRegion() else { return }

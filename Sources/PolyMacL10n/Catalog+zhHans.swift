@@ -213,6 +213,7 @@ extension Catalog {
         "Single line": "合并为一行",
         "Text recognition line breaks: ": "文本识别换行：",
         "No text found": "未找到文本",
+        "Reading text…": "正在读取文字…",
         "Text copied to the clipboard": "文本已复制到剪贴板",
         "Text recognition failed: {0}": "文本识别失败：{0}",
         "Table recognition needs macOS 26 or later — copying as plain text": "表格识别需要 macOS 26 或更高版本 — 将以纯文本复制",

@@ -213,6 +213,7 @@ extension Catalog {
         "Single line": "1 行にまとめる",
         "Text recognition line breaks: ": "テキスト認識の改行: ",
         "No text found": "テキストが見つかりません",
+        "Reading text…": "テキストを読み取り中…",
         "Text copied to the clipboard": "テキストをクリップボードにコピーしました",
         "Text recognition failed: {0}": "テキストを認識できませんでした: {0}",
         "Table recognition needs macOS 26 or later — copying as plain text": "表の認識には macOS 26 以降が必要です — 書式なしテキストとしてコピーします",
