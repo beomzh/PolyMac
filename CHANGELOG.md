@@ -2,6 +2,9 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-15 13:27]
+- [Changed] - CHANGELOG.md: record the PR #57 (feat/uninstaller-settings-tab) push
+
 [2026-12-15 13:21]
 - [Added] - Sources/PolyMacApp/Settings.swift `UninstallerPane`: an App Uninstaller tab in Settings; the feature had only an on/off switch there and was hard to find
 - [Fixed] - Sources/PolyMacApp/Settings.swift `SettingsView.select`: switching tabs changed the model during a view update, which SwiftUI logged as undefined behavior
