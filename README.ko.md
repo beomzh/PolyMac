@@ -176,6 +176,8 @@ scripts/build-app.sh --install
 
 **에디터 앱 고르기** — 환경 설정 › Finder 도구, 또는 메뉴바 PolyMac 아이콘 › Finder 도구 › 에디터 앱. 설치된 것만 표시됩니다 (Visual Studio Code, Cursor, Zed, Sublime Text, Nova, BBEdit, CotEditor, 텍스트 편집기). 목록에 없는 앱은 **다른 앱 고르기…**로 정합니다. 처음에는 위 순서대로 설치된 첫 앱을 씁니다. 폴더를 열지 못하는 앱(CotEditor, 텍스트 편집기)에는 파일만 넘기고, 뺀 폴더 수를 알려 줍니다.
 
+**PolyMac 다시 열기** — 이미 실행 중일 때 Spotlight·Finder·Launchpad에서 열면 환경 설정이 열리고, 열려 있는 창이 있으면 그 창이 앞으로 옵니다.
+
 **PolyMac 창 닫기** — 단축키 설정·앱 삭제 창은 `Esc` 또는 `⌘W`로 닫힙니다. `⌘Q`는 PolyMac 창이 떠 있으면 그 창만 닫고, 창이 없을 때만 PolyMac을 종료합니다 (캡처 중에는 아무 일도 하지 않음).
 
 **환경 설정** — 메뉴바 PolyMac 아이콘 › **환경 설정…**(`⌘,`). 주요 탭은 다음과 같습니다.

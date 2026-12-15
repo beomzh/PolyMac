@@ -177,6 +177,8 @@ Copying something else after `⌘X` cancels the cut, and `⌘V` becomes a normal
 
 **Choose an editor app** — Settings › Finder Tools, or Menu bar PolyMac icon › Finder Tools › Editor app. Only installed apps are listed (Visual Studio Code, Cursor, Zed, Sublime Text, Nova, BBEdit, CotEditor, TextEdit). For an app not on the list, use **Choose Another App…**. At first, the first installed app in that order is used. Apps that can't open folders (CotEditor, TextEdit) get the files only, and PolyMac tells you how many folders were left out.
 
+**Opening PolyMac again** — if PolyMac is already running, opening it from Spotlight, Finder or Launchpad shows Settings, or brings its open windows to the front.
+
 **Closing PolyMac windows** — the shortcut settings and Uninstaller windows close with `Esc` or `⌘W`. `⌘Q` closes only the PolyMac window if one is open, and quits PolyMac only when no window is open (it does nothing during a capture).
 
 **Settings** — Menu bar PolyMac icon › **Settings…** (`⌘,`). The main tabs:
