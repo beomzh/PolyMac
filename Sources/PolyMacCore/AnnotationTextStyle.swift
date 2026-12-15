@@ -38,30 +38,41 @@ public struct AnnotationTextStyle: Equatable {
     }
 }
 
+/// 꾸밈을 적용한 곳: 없음(다음에 쓸 글자), 고른 일부, 글자 전체
+public enum AnnotationTextTarget {
+    case none, part, whole
+}
+
 public enum AnnotationTextChange: Equatable {
     case bold, strikethrough
     case size(CGFloat)
     case family(String?)
 }
 
-/// 글자 일부의 꾸밈. color가 nil이면 글자 전체의 색(Annotation.color)을 따른다.
+/// 글자 일부의 꾸밈. color·size·family가 nil이면 글자 전체의 값(Annotation)을 따른다.
 public struct AnnotationTextSpan: Equatable {
     public var range: NSRange
     public var bold = false
     public var strikethrough = false
     public var color: NSColor?
+    public var size: CGFloat?
+    /// 빈 문자열이면 시스템 글꼴
+    public var family: String?
 
-    public init(range: NSRange, bold: Bool = false, strikethrough: Bool = false, color: NSColor? = nil) {
+    public init(range: NSRange, bold: Bool = false, strikethrough: Bool = false, color: NSColor? = nil, size: CGFloat? = nil, family: String? = nil) {
         self.range = range
         self.bold = bold
         self.strikethrough = strikethrough
         self.color = color
+        self.size = size
+        self.family = family
     }
 
-    var isPlain: Bool { !bold && !strikethrough && color == nil }
+    var isPlain: Bool { !bold && !strikethrough && color == nil && size == nil && family == nil }
 
     func sameLook(as other: AnnotationTextSpan) -> Bool {
         bold == other.bold && strikethrough == other.strikethrough && color == other.color
+            && size == other.size && family == other.family
     }
 }
 
@@ -134,8 +145,18 @@ extension Annotation {
         switch change {
         case .bold: updateRuns(in: all) { $0.bold = !now.bold }
         case .strikethrough: updateRuns(in: all) { $0.strikethrough = !now.strikethrough }
-        case .size(let size): fontSize = AnnotationTextStyle.clamped(size)
-        case .family(let family): fontFamily = family
+        case .size(let new):
+            // 크기를 따로 준 글자도 같은 비율로
+            let size = AnnotationTextStyle.clamped(new), ratio = size / fontSize
+            fontSize = size
+            updateRuns(in: all) { run in
+                guard let old = run.size else { return }
+                let scaled = AnnotationTextStyle.clamped((old * ratio).rounded())
+                run.size = scaled == size ? nil : scaled
+            }
+        case .family(let family):
+            fontFamily = family
+            updateRuns(in: all) { $0.family = nil }
         }
     }
 
@@ -165,12 +186,7 @@ enum AnnotationFonts {
         return (main, others)
     }
 
-    /// 화면 언어의 글자가 글꼴에 들어 있는지
-    nonisolated static func coversLanguage(_ font: NSFont) -> Bool {
-        sample(L10n.resolved).map { covers($0, font: font) } ?? true
-    }
-
-    private nonisolated static func sample(_ language: AppLanguage) -> String? {
+    private static func sample(_ language: AppLanguage) -> String? {
         switch language {
         case .ko: return "가힣"
         case .ja: return "あ漢"
@@ -185,7 +201,7 @@ enum AnnotationFonts {
         return covers(sample, font: font)
     }
 
-    private nonisolated static func covers(_ sample: String, font: NSFont) -> Bool {
+    private static func covers(_ sample: String, font: NSFont) -> Bool {
         let characters = Array(sample.utf16)
         var glyphs = [CGGlyph](repeating: 0, count: characters.count)
         return CTFontGetGlyphsForCharacters(font, characters, &glyphs, characters.count)
@@ -209,8 +225,8 @@ final class AnnotationTextBar: NSStackView, NSMenuDelegate {
     private let strikeButton: NSButton
 
     init(button: (String, String, Selector) -> NSButton) {
-        boldButton = button("bold", L("볼드 (⌘B) — 입력 중에는 고른 글자만", "Bold (⌘B) — while typing, only the selected text"), #selector(boldTapped))
-        strikeButton = button("strikethrough", L("취소선 (⌘⇧X) — 입력 중에는 고른 글자만", "Strikethrough (⌘⇧X) — while typing, only the selected text"), #selector(strikeTapped))
+        boldButton = button("bold", L("볼드 (⌘B)", "Bold (⌘B)"), #selector(boldTapped))
+        strikeButton = button("strikethrough", L("취소선 (⌘⇧X)", "Strikethrough (⌘⇧X)"), #selector(strikeTapped))
         super.init(frame: .zero)
         orientation = .horizontal
         spacing = 4

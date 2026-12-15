@@ -2,6 +2,14 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-15 15:35]
+- [Added] - Sources/PolyMacCore/AnnotationTextLayout.swift `OutlinedLayoutManager`, `AnnotationTextLayout`: draw the outline behind the letters, so it no longer eats into their color and strokes; the input field and the final text share it
+- [Changed] - Sources/PolyMacCore/AnnotationTextEditor.swift `AnnotationTextInput`, `TypingHint`: font and size apply to the selected characters only, selected text keeps its color, and the typing hint is larger
+- [Changed] - Sources/PolyMacCore/AnnotationTextStyle.swift `AnnotationTextSpan`, `AnnotationTextTarget`: partial size and font; a partial change is not remembered for the next text
+- [Changed] - Sources/PolyMacCore/Annotation.swift `AnnotationRenderer.fitLineHeights`, `textFont`: line height follows the largest letter, bold uses the heaviest suitable face, and the toolbar keeps its right margin
+- [Changed] - Sources/PolyMacCore/SelectionView.swift `placeHints`: larger shortcut hints, moved to a corner that does not cover the capture or the toolbar when there is one
+- [Added] - Tests/PolyMacCoreTests/SelectionViewTests.swift: partial size and font, outline color, bold faces
+
 [2026-12-15 15:21]
 - [Added] - Sources/PolyMacCore/AnnotationTextStyle.swift `AnnotationTextSpan`, `AnnotationTextStyle`, `AnnotationTextBar`, `AnnotationFonts`: bold, strikethrough and color for part of a text, font and size for the whole text (the last font and size are remembered), and a second toolbar row for them
 - [Changed] - Sources/PolyMacCore/AnnotationTextEditor.swift `AnnotationTextInput`: styles the selected characters while typing (⌘B, ⌘⇧X, ⌘1-8, ⌘+ and ⌘−); pasted text keeps no formatting

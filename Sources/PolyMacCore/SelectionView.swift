@@ -58,6 +58,7 @@ final class SelectionView: NSView {
     /// Esc로 먼저 끌 것이 있는지: 들고 있는 도구, 고른 표시, 그리던 표시
     private var canStepBack: Bool { toolbar?.selectedTool != nil || textEditor.selected != nil || drawing != nil }
     private var lastExtent: NSRect?
+    private var hintsOrigin = NSPoint(x: 16, y: 16)
 
     var onFinish: ((Outcome?) -> Void)?
     var onActivity: (() -> Void)?
@@ -99,6 +100,7 @@ final class SelectionView: NSView {
         drawing = nil
         toolbar?.removeFromSuperview()
         toolbar = nil
+        placeHints()
         needsDisplay = true
     }
 
@@ -238,7 +240,28 @@ final class SelectionView: NSView {
         return NSRect(origin: origin, size: size)
     }
 
-    /// 왼쪽 아래 단축키 안내 — 단계마다 내용이 바뀐다
+    private static let hintsRowHeight: CGFloat = 27
+
+    private static func hintsSize(rows: Int) -> NSSize {
+        NSSize(width: 350, height: CGFloat(rows) * hintsRowHeight + 48)
+    }
+
+    /// 단축키 안내가 캡처 영역이나 도구 막대를 가리지 않는 구석을 고른다. 없으면 왼쪽 아래.
+    private func placeHints() {
+        var origin = NSPoint(x: 16, y: 16)
+        if isSelected {
+            let size = Self.hintsSize(rows: 13), right = bounds.maxX - size.width - 16, top = bounds.maxY - size.height - 48 // 메뉴 막대 아래
+            let taken = [selection, toolbar?.frame ?? .zero]
+            origin = [origin, NSPoint(x: right, y: 16), NSPoint(x: 16, y: top), NSPoint(x: right, y: top)].first { corner in
+                !taken.contains { $0.intersects(NSRect(origin: corner, size: size)) }
+            } ?? origin
+        }
+        guard origin != hintsOrigin else { return }
+        hintsOrigin = origin
+        needsDisplay = true
+    }
+
+    /// 단축키 안내 — 단계마다 내용이 바뀐다
     private func drawHints(_ ctx: CGContext) {
         let rows: [(String, String)]
         if isSelected {
@@ -267,26 +290,26 @@ final class SelectionView: NSView {
                 ("Esc", L("취소", "cancel")),
             ]
         }
-        let rowHeight: CGFloat = 22
-        let panel = NSRect(x: 16, y: 16, width: 270, height: CGFloat(rows.count) * rowHeight + 38)
+        let rowHeight = Self.hintsRowHeight
+        let panel = NSRect(origin: hintsOrigin, size: Self.hintsSize(rows: rows.count))
         guard panel.intersects(ctx.boundingBoxOfClipPath) else { return }
         ctx.saveGState()
         ctx.addPath(CGPath(roundedRect: panel, cornerWidth: 10, cornerHeight: 10, transform: nil))
         ctx.setFillColor(NSColor.black.withAlphaComponent(0.72).cgColor)
         ctx.fillPath()
         ctx.restoreGState()
-        text(L("PolyMac 캡처", "PolyMac Capture"), at: NSPoint(x: panel.minX + 12, y: panel.maxY - 26), size: 13, weight: .semibold)
+        text(L("PolyMac 캡처", "PolyMac Capture"), at: NSPoint(x: panel.minX + 14, y: panel.maxY - 31), size: 16, weight: .semibold)
         for (i, row) in rows.enumerated() {
-            let y = panel.maxY - 52 - CGFloat(i) * rowHeight
-            keycap(row.0, at: NSPoint(x: panel.minX + 12, y: y), ctx)
-            text(row.1, at: NSPoint(x: panel.minX + 92, y: y + 2), size: 12)
+            let y = panel.maxY - 63 - CGFloat(i) * rowHeight
+            keycap(row.0, at: NSPoint(x: panel.minX + 14, y: y), ctx)
+            text(row.1, at: NSPoint(x: panel.minX + 112, y: y + 2), size: 14.5)
         }
     }
 
     private func keycap(_ key: String, at p: NSPoint, _ ctx: CGContext) {
-        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11, weight: .medium), .foregroundColor: NSColor.white]
+        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: NSColor.white]
         let size = (key as NSString).size(withAttributes: attrs)
-        let r = NSRect(x: p.x, y: p.y, width: max(size.width + 10, 20), height: 18)
+        let r = NSRect(x: p.x, y: p.y, width: max(size.width + 12, 24), height: 22)
         ctx.addPath(CGPath(roundedRect: r, cornerWidth: 4, cornerHeight: 4, transform: nil))
         ctx.setStrokeColor(NSColor.white.withAlphaComponent(0.6).cgColor)
         ctx.setLineWidth(1)
@@ -738,7 +761,7 @@ final class SelectionView: NSView {
             return self.textEditor.recolor(color)
         }
         bar.onTextChange = { [weak self] change in
-            guard let self else { return false }
+            guard let self else { return .none }
             self.onActivity?()
             return self.textEditor.applyText(change)
         }
@@ -760,6 +783,7 @@ final class SelectionView: NSView {
         if origin.y + size.height > bounds.maxY - 8 { origin.y = selection.minY + 8 }  // 위도 없으면 영역 안쪽
         origin.x = min(max(origin.x, 8), bounds.maxX - size.width - 8)
         bar.setFrameOrigin(origin)
+        placeHints()
     }
 
     private func pick(_ tool: AnnotationTool) {

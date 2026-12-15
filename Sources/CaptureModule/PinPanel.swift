@@ -171,7 +171,7 @@ final class PinPanel: NSPanel {
                 break
             }
         }
-        bar.onTextChange = { [weak self] change in (self?.contentView as? PinCanvasView)?.applyText(change) ?? false }
+        bar.onTextChange = { [weak self] change in (self?.contentView as? PinCanvasView)?.applyText(change) ?? .none }
         bar.onResize = { [weak self, weak bar] in
             guard let self, let bar else { return }
             self.editBar?.setContentSize(bar.frame.size)
@@ -397,7 +397,7 @@ private final class PinCanvasView: NSView, NSDraggingSource {
     /// 입력 중인 글자나 고른 표시의 색 바꾸기
     func recolor(_ color: NSColor) -> Bool { textEditor.recolor(color) }
 
-    func applyText(_ change: AnnotationTextChange) -> Bool { textEditor.applyText(change) }
+    func applyText(_ change: AnnotationTextChange) -> AnnotationTextTarget { textEditor.applyText(change) }
 
     func finishTextEditing() {
         textEditor.commitInput()

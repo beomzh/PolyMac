@@ -178,9 +178,8 @@ func escapeTurnsOffToolBeforeClosing(key: String, code: UInt16, tool: Annotation
 @MainActor @Test func sizeAndFontApplyToWholeTextAndAreRemembered() throws {
     let capture = try Capture()
     let input = try capture.type("크게")
-    input.setSelectedRange(NSRange(location: 0, length: 1))
     for _ in 0..<5 { _ = input.performKeyEquivalent(with: capture.event("=", 24, .command)) }
-    #expect(capture.toolbar.onTextChange?(.family("Helvetica")) == true)
+    #expect(capture.toolbar.onTextChange?(.family("Helvetica")) == .whole)
     let mark = try #require(capture.finish().first)
     #expect(mark.fontSize == 30)
     #expect(mark.fontFamily == "Helvetica")
@@ -228,4 +227,45 @@ func escapeTurnsOffToolBeforeClosing(key: String, code: UInt16, tool: Annotation
     #expect(main.contains("Apple SD Gothic Neo"))
     #expect(!main.contains("Helvetica"))
     #expect(others.contains("Helvetica"))
+}
+
+@MainActor @Test func sizeAndFontApplyToSelectedPart() throws {
+    let capture = try Capture()
+    let input = try capture.type("작게 크게 명조")
+    input.setSelectedRange(NSRange(location: 3, length: 2))
+    for _ in 0..<10 { _ = input.performKeyEquivalent(with: capture.event("=", 24, .command)) }
+    input.setSelectedRange(NSRange(location: 6, length: 2))
+    #expect(capture.toolbar.onTextChange?(.family("AppleMyungjo")) == .part)
+    #expect(input.string == "작게 크게 명조")
+    let typed = input.frame.size
+    let mark = try #require(capture.finish().first)
+    #expect(mark.fontSize == 20)
+    #expect(mark.fontFamily == nil)
+    #expect(mark.spans == [
+        AnnotationTextSpan(range: NSRange(location: 3, length: 2), size: 40),
+        AnnotationTextSpan(range: NSRange(location: 6, length: 2), family: "AppleMyungjo"),
+    ])
+    let box = AnnotationRenderer.textBounds(mark)
+    #expect(abs(box.height - AnnotationRenderer.lineHeight(40)) <= 2) // 줄은 가장 큰 글자에 맞는다
+    #expect(abs(typed.height - box.height) <= 1)
+    // 일부만 키운 것은 다음 글자에 남기지 않는다
+    let next = try Capture(defaults: capture.defaults)
+    _ = try next.type("다음")
+    #expect(next.finish().first?.fontSize == 20)
+    // 전체 크기를 바꾸면 같은 비율로
+    var scaled = mark
+    scaled.apply(.size(40))
+    #expect(scaled.spans.first?.size == 80)
+}
+
+@MainActor @Test func outlineFollowsPerceivedBrightness() {
+    #expect(OutlinedLayoutManager.outline(for: .systemRed).whiteComponent == 1)
+    #expect(OutlinedLayoutManager.outline(for: .systemBlue).whiteComponent == 1)
+    #expect(OutlinedLayoutManager.outline(for: .systemYellow).whiteComponent == 0)
+    #expect(OutlinedLayoutManager.outline(for: .white).whiteComponent == 0)
+}
+
+@MainActor @Test func boldUsesAHeavierFaceWhenTheFontHasOne() {
+    #expect(AnnotationRenderer.textFont(20, family: "Helvetica", bold: true).fontName == "Helvetica-Bold")
+    #expect(AnnotationRenderer.textFont(20, family: "AppleMyungjo", bold: true).familyName == "AppleMyungjo") // 굵은 모양이 없으면 그리면서 굵게
 }
