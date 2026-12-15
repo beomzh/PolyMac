@@ -2,6 +2,9 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-15 16:14]
+- [Changed] - GitHub: pushed `feat/text-styles` and opened PR #62 (text styles, ellipses, number and arrow resizing, WASD, 1.3.3)
+
 [2026-12-15 16:10]
 - [Added] - Sources/PolyMacCore/AnnotationTextEditor.swift `arrowEnd`, `moveEnd`: drag either end of a selected arrow to change its length or direction, right after drawing it or later with the tool off
 - [Added] - Tests/PolyMacCoreTests/SelectionViewTests.swift: moving either end, undo, drawing the next arrow
