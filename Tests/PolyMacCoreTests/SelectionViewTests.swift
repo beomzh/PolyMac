@@ -327,3 +327,26 @@ func shiftKeepsSidesEqual(key: String, code: UInt16) throws {
     capture.key("d", 2); capture.key("s", 1); capture.key("s", 1)
     #expect(capture.view.annotations.first?.points.first == CGPoint(x: 92, y: 196)) // 고른 번호만 움직인다
 }
+
+@MainActor @Test func arrowEndsCanBeDragged() throws {
+    let capture = try Capture()
+    capture.key("c", 8)
+    capture.drag(from: NSPoint(x: 400, y: 300), to: NSPoint(x: 600, y: 300))
+    // 도구를 든 채로도 방금 그린 화살표의 끝은 잡힌다
+    capture.drag(from: NSPoint(x: 600, y: 300), to: NSPoint(x: 650, y: 400))
+    #expect(capture.view.annotations.map(\.points) == [[CGPoint(x: 100, y: 100), CGPoint(x: 350, y: 200)]])
+    // 다른 곳에서 끌면 새로 그린다
+    capture.drag(from: NSPoint(x: 400, y: 500), to: NSPoint(x: 600, y: 500))
+    #expect(capture.view.annotations.count == 2)
+    // 도구를 끄고 먼저 그린 것을 다시 골라 시작점을 옮긴다
+    capture.escape()
+    capture.click(NSPoint(x: 525, y: 350))
+    capture.drag(from: NSPoint(x: 400, y: 300), to: NSPoint(x: 420, y: 260))
+    #expect(capture.view.annotations.first?.points == [CGPoint(x: 120, y: 60), CGPoint(x: 350, y: 200)])
+    // 가운데를 끌면 전처럼 옮기기만 한다
+    capture.drag(from: NSPoint(x: 535, y: 330), to: NSPoint(x: 545, y: 330))
+    #expect(capture.view.annotations.first?.points == [CGPoint(x: 130, y: 60), CGPoint(x: 360, y: 200)])
+    capture.key("z", 6, .command)
+    capture.key("z", 6, .command)
+    #expect(capture.finish().first?.points == [CGPoint(x: 100, y: 100), CGPoint(x: 350, y: 200)])
+}

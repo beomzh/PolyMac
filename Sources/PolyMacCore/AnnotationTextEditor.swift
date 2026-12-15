@@ -104,6 +104,8 @@ public final class AnnotationTextEditor {
         case move(Annotation, from: CGPoint)
         case resize(Annotation, Corner)
         case resizeBox(Annotation, BoxHandle)
+        /// 화살표의 끝: 0 시작, 1 화살촉
+        case moveEnd(Annotation, Int)
     }
 
     private weak var view: NSView?
@@ -294,8 +296,17 @@ public final class AnnotationTextEditor {
         return Self.boxHandle(of: a.rect, at: point, tolerance: handleSize)
     }
 
+    /// 고른 화살표에서 point에 있는 끝 (0 시작, 1 화살촉). 짧아서 겹치면 가까운 쪽.
+    private func arrowEnd(at point: CGPoint) -> Int? {
+        guard let a = selectedAnnotation, a.tool == .arrow else { return nil }
+        let distances = a.points.prefix(2).map { hypot(point.x - $0.x, point.y - $0.y) }
+        guard let nearest = distances.min(), nearest <= handleSize else { return nil }
+        return distances.lastIndex(of: nearest)
+    }
+
     public func cursor(at point: CGPoint, tool: AnnotationTool? = nil) -> NSCursor? {
         if case .some = grab { return .closedHand }
+        if arrowEnd(at: point) != nil { return .openHand }
         if let handle = boxHandle(at: point) {
             switch handle {
             case .left, .right: return .resizeLeftRight
@@ -343,6 +354,10 @@ public final class AnnotationTextEditor {
     /// tool: 지금 들고 있는 도구 — 그 도구로 고칠 수 있는 표시만 잡는다 (editable)
     public func press(at point: CGPoint, clickCount: Int, tool: AnnotationTool? = nil) -> Press {
         hover = nil
+        if tool == nil || tool == .arrow, let end = arrowEnd(at: point), let a = selectedAnnotation {
+            begin(.moveEnd(a, end))
+            return .grabbed
+        }
         if let a = selectedAnnotation, let selected, Self.editable(a, with: tool) {
             if let handle = boxHandle(at: point) {
                 begin(.resizeBox(get()[selected], handle))
@@ -383,6 +398,9 @@ public final class AnnotationTextEditor {
             annotations[selected] = start.tool == .number ? start.numberResized(to: point) : start.textResized(from: corner, to: point)
         case .resizeBox(let start, let handle):
             annotations[selected] = start.boxResized(from: handle, to: point, square: square)
+        case .moveEnd(var start, let end):
+            start.points[end] = point
+            annotations[selected] = start
         }
         moved = true
         set(annotations)
@@ -498,15 +516,17 @@ public final class AnnotationTextEditor {
         ctx.setLineWidth(width)
         ctx.setStrokeColor(NSColor.systemBlue.cgColor)
         ctx.setLineDash(phase: 0, lengths: [4 * width, 3 * width])
-        ctx.stroke(box)
+        if annotation.tool != .arrow { ctx.stroke(box) } // 화살표는 양 끝의 손잡이만
         ctx.setLineDash(phase: 0, lengths: [])
         let points: [CGPoint]
         if annotation.isBox {
             points = BoxHandle.allCases.map { $0.point(in: box) }
         } else if annotation.resizesByCorner {
             points = Corner.allCases.map { CGPoint(x: $0.isLeft ? box.minX : box.maxX, y: $0.isTop ? box.maxY : box.minY) }
+        } else if annotation.tool == .arrow {
+            points = Array(annotation.points.prefix(2))
         } else {
-            points = [] // 화살표·펜은 크기를 바꾸지 않는다
+            points = [] // 펜은 크기를 바꾸지 않는다
         }
         for p in points {
             let handle = CGRect(x: p.x - size / 2, y: p.y - size / 2, width: size, height: size)

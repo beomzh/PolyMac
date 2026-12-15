@@ -566,7 +566,7 @@ extension Catalog {
         "For a build from source, git pull and build again": "如果從源程式碼構建，請 git pull 後重新構建",
         "Rectangle (R) — drag to draw (⇧ for a square). Drag the border to move, handles to resize, ⌫ to delete": "矩形（R）— 拖曳繪製（⇧ 正方形）。拖曳邊框移動，拖曳控點調整大小，⌫ 刪除",
         "Ellipse (O) — drag to draw (⇧ for a circle). Drag the border to move, handles to resize, ⌫ to delete": "圓形（O）— 拖曳繪製（⇧ 正圓）。拖曳邊框移動，拖曳控點調整大小，⌫ 刪除",
-        "Arrow (C) — drag to draw. With no tool, click it to move or recolor, ⌫ to delete": "箭頭（C）— 拖曳繪製。關閉工具後點擊可移動或更改顏色，⌫ 刪除",
+        "Arrow (C) — drag to draw. Drag either end to change its length or direction. With no tool, click it to edit it again, ⌫ to delete": "箭頭（C）— 拖曳繪製。拖曳兩端可更改長度或方向。關閉工具後點擊可再次編輯，⌫ 刪除",
         "Pen (P)": "畫筆（P）",
         "Text (E) — click to type. Drag to move, corners to resize, double-click to edit, ⌫ to delete": "文字（E）— 點擊輸入。拖動以移動，拖動角以調整大小，雙擊編輯，⌫ 刪除",
         "Mosaic (M) — drag over what to hide. Drag to move, handles to resize, ⌫ to delete": "馬賽克（M）— 拖過要隱藏的內容。拖曳可移動，拖曳控點調整大小，⌫ 刪除",

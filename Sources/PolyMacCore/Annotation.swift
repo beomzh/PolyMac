@@ -21,7 +21,7 @@ public enum AnnotationTool: String, CaseIterable, Sendable {
         switch self {
         case .rectangle: return L("사각형 (R) — 드래그해 그리기 (⇧ 정사각형). 테두리를 끌어 옮기고, 손잡이로 크기 조절, ⌫ 지우기", "Rectangle (R) — drag to draw (⇧ for a square). Drag the border to move, handles to resize, ⌫ to delete")
         case .ellipse: return L("원 (O) — 드래그해 그리기 (⇧ 정원). 테두리를 끌어 옮기고, 손잡이로 크기 조절, ⌫ 지우기", "Ellipse (O) — drag to draw (⇧ for a circle). Drag the border to move, handles to resize, ⌫ to delete")
-        case .arrow: return L("화살표 (C) — 드래그해 그리기. 도구를 끄고 누르면 다시 골라 옮기거나 색 바꾸기, ⌫ 지우기", "Arrow (C) — drag to draw. With no tool, click it to move or recolor, ⌫ to delete")
+        case .arrow: return L("화살표 (C) — 드래그해 그리기. 양 끝의 손잡이로 길이·방향 바꾸기. 도구를 끄고 누르면 다시 골라 고치기, ⌫ 지우기", "Arrow (C) — drag to draw. Drag either end to change its length or direction. With no tool, click it to edit it again, ⌫ to delete")
         case .pen: return L("펜 (P)", "Pen (P)")
         case .text: return L("글자 (E) — 누른 곳에 입력. 글자를 끌어 옮기고, 모서리로 크기 조절, 두 번 눌러 고치기, ⌫ 지우기", "Text (E) — click to type. Drag to move, corners to resize, double-click to edit, ⌫ to delete")
         case .mosaic: return L("모자이크 (M) — 가릴 곳을 드래그. 끌어 옮기고, 손잡이로 크기 조절, ⌫ 지우기", "Mosaic (M) — drag over what to hide. Drag to move, handles to resize, ⌫ to delete")
@@ -30,9 +30,9 @@ public enum AnnotationTool: String, CaseIterable, Sendable {
     }
 
     /// 이 도구를 든 채로 이미 그린 표시를 고를 수 있는지 (도구 없음·글자·사각형·원·모자이크·번호).
-    /// 화살표·펜은 겹쳐 그리는 일이 많아, 도구를 든 채로는 고르지 않고 새로 그린다.
+    /// 화살표·펜은 겹쳐 그리는 일이 많아, 도구를 든 채로는 고르지 않고 새로 그린다 (화살표는 방금 그린 것의 양 끝만 잡힌다).
     public static func editsMarks(_ tool: AnnotationTool?) -> Bool {
-        tool == nil || tool == .text || tool == .rectangle || tool == .ellipse || tool == .mosaic || tool == .number
+        tool == nil || tool == .text || tool == .rectangle || tool == .ellipse || tool == .mosaic || tool == .number || tool == .arrow
     }
 
     /// 드래그하지 않고 클릭 한 번으로 놓는 도구
@@ -112,7 +112,7 @@ public struct Annotation {
         }
     }
 
-    /// 그린 직후 골라 둘 표시인지 — 상자·번호는 손잡이로 고치게, 화살표는 바로 색을 바꾸게.
+    /// 그린 직후 골라 둘 표시인지 — 손잡이로 고치거나 바로 색을 바꾸게.
     /// 펜은 이어서 여러 획을 그리므로 고르지 않는다.
     public var staysSelected: Bool { isBox || tool == .arrow || tool == .number }
 

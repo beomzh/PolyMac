@@ -566,7 +566,7 @@ extension Catalog {
         "For a build from source, git pull and build again": "ソースからビルドした場合は、git pull して再ビルドしてください",
         "Rectangle (R) — drag to draw (⇧ for a square). Drag the border to move, handles to resize, ⌫ to delete": "四角形（R） — ドラッグして描く（⇧ で正方形）。枠をドラッグして移動、ハンドルでサイズ変更、⌫ で削除",
         "Ellipse (O) — drag to draw (⇧ for a circle). Drag the border to move, handles to resize, ⌫ to delete": "円（O） — ドラッグして描く（⇧ で正円）。枠をドラッグして移動、ハンドルでサイズ変更、⌫ で削除",
-        "Arrow (C) — drag to draw. With no tool, click it to move or recolor, ⌫ to delete": "矢印（C） — ドラッグして描く。ツールをオフにしてクリックすると移動や色の変更、⌫ で削除",
+        "Arrow (C) — drag to draw. Drag either end to change its length or direction. With no tool, click it to edit it again, ⌫ to delete": "矢印（C） — ドラッグして描く。両端をドラッグして長さや向きを変更。ツールをオフにしてクリックするともう一度編集、⌫ で削除",
         "Pen (P)": "ペン（P）",
         "Text (E) — click to type. Drag to move, corners to resize, double-click to edit, ⌫ to delete": "テキスト（E） — クリックで入力。ドラッグで移動、角でサイズ変更、ダブルクリックで編集、⌫ で削除",
         "Mosaic (M) — drag over what to hide. Drag to move, handles to resize, ⌫ to delete": "モザイク（M） — 隠したい部分をドラッグ。ドラッグして移動、ハンドルでサイズ変更、⌫ で削除",
