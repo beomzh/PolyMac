@@ -122,13 +122,13 @@ Then run `scripts/build-app.sh --install` → [reset permissions](#troubleshooti
 
 | Tool | Key |
 |---|---|
-| Box / arrow / pen | `R` / `A` / `P` (press again to deselect). A box you just drew stays selected: drag its handles to resize it, drag its border to move it, `⌫` to delete. Later, click its border with no tool or the box tool to select it again (a mosaic: click inside it) |
+| Box / arrow / pen | `R` / `A` / `P` (press again to deselect). A box you just drew stays selected: drag its handles to resize it, drag its border to move it, `⌫` to delete. Later, click its border with no tool or the box tool to select it again (a mosaic: click inside it). An arrow also stays selected after you draw it; later, turn the tool off and click the line of an arrow or pen stroke, or a number, to move or delete it |
 | Text / mosaic / numbers | `E` / `M` / `N` — text is typed right where you click. Hover to see a faint preview of where it goes, or double-click inside the area without choosing a tool. `↩` done, `⇧↩` new line, `Esc` cancel. Drag placed text to move it, drag a corner to resize, double-click to edit, `⌫` to delete (arrow keys move 1px, `⇧` 10px). Mosaic: drag over what to hide. Numbers: 1, 2, 3… on each click |
-| Color | The 8 dots on the toolbar or `1`–`8` — red (default), orange, yellow, green, blue, purple, black, white |
+| Color | The 8 dots on the toolbar or `1`–`8` — red (default), orange, yellow, green, blue, purple, black, white. If a mark is selected, or you just drew a box or an arrow, its color changes too (`⌘Z` to undo). While typing text, click a dot or press `⌘1`–`⌘8` |
 | Undo | `⌘Z` |
 | Extract text / pin on screen / save | `T` / `F` / `⌘S` |
 | Extract table / translate (table macOS 26, translation macOS 15 or later) | `G` / `L` |
-| Copy and finish / cancel | `↩︎` or `⌘C` / `Esc` |
+| Copy and finish / cancel | `↩︎` or `⌘C` / `Esc` (with a tool on or a mark selected, the first press turns that off; press again to close the capture) |
 
 Letter shortcuts (R, A, P, T, F, C and so on) follow key positions even when a Korean input source is active.
 
@@ -446,7 +446,7 @@ Matches Spectacle's default shortcuts, so moving over feels the same.
 1. `⌃⇧1` → the screen dims and **the outline of the window under the mouse is detected automatically**. Click for that window, drag for your own area.
 2. While selecting, the magnifier shows **pixel coordinates and the color**. Press `C` to copy the color code.
 3. After selecting, mark it up from the toolbar below with box, arrow, pen, text, mosaic and number stamps.
-4. `Enter` copy to clipboard · `⌘S` save · `F` pin on screen · `T` extract text · `G` extract table · `L` translate · `Esc` cancel
+4. `Enter` copy to clipboard · `⌘S` save · `F` pin on screen · `T` extract text · `G` extract table · `L` translate · `Esc` turn the tool off, again to cancel
 
 **Pins (pinned captures)**
 - Resize: drag an edge or corner (keeps proportions, opposite side fixed) · scroll · trackpad pinch (20%–500%)
@@ -660,7 +660,7 @@ Removal log: `~/Library/Application Support/PolyMac/uninstall-log.txt`
 | A shortcut doesn't work or another app reacts | Quit apps that use the same shortcut (Spectacle and so on). macOS doesn't always report conflicts with other apps, so shortcuts may overlap even without a warning in Settings › Shortcuts. Window layout needs Accessibility permission |
 | It keeps asking for a permission you granted | Remove the PolyMac item with `-` in System Settings, restart the app, and allow it again. If you built it yourself, check that you sign with the same certificate every time ([RELEASING](docs/RELEASING.md) 6) |
 | Asks for the login keychain password after every update or rebuild | That's the clipboard encryption key. macOS ties the keychain item to each exact build of a self-signed app, so it asks once per build. Choose "Always Allow". It's separate from Accessibility and Screen Recording, which stay |
-| The screen seems frozen dark during a capture | `Esc` (works even when another app has focus) or right-click to cancel. Changes to the screen setup (connecting or disconnecting a monitor, closing the lid) cancel automatically, and so does 60 seconds passing |
+| The screen seems frozen dark during a capture | `Esc` (works even when another app has focus; twice if a tool is on) or right-click to cancel. Changes to the screen setup (connecting or disconnecting a monitor, closing the lid) cancel automatically, and so does 60 seconds passing |
 | Captures are black or show only the desktop | Allow Screen Recording, then quit PolyMac → open it again |
 | Allowed in settings but not working / permissions lost after a rebuild | An app whose signature changed (ad-hoc signed builds, a new version signed with another certificate) is treated as a different app, and the allowed entry in settings points to the **old app**. Use Settings › Permissions › **Reset permission records…** (or "Reset permissions" below) and allow them again. To stop this from repeating, create a [stable certificate](#try-it-now-build-from-source) |
 | Finder `⌘X` only copies | Accessibility permission is missing. Once allowed, it turns on within 2 seconds and shows "⌘X cut is on". Check the status in PolyMac icon › Finder Tools |

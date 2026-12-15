@@ -2,6 +2,15 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-15 14:58]
+- [Added] - Sources/PolyMacCore/AnnotationTextEditor.swift `recolor`, `ColorKeyTextView`: picking a color changes the text being typed (also ⌘1-8) or the selected mark; before, it only applied to marks drawn later
+- [Added] - Sources/PolyMacCore/AnnotationTextEditor.swift `hit`, Sources/PolyMacCore/Annotation.swift `bounds`, `distanceToLine`, `staysSelected`: arrows, pen strokes and numbers can be selected with no tool; an arrow stays selected after drawing
+- [Changed] - Sources/PolyMacCore/Annotation.swift `AnnotationToolbar.onColor`: a color applied to a mark no longer turns on the box tool
+- [Fixed] - Sources/PolyMacCore/SelectionView.swift `stepBack`, Sources/PolyMacCore/RegionCapture.swift `escape`: Esc with a tool on or a mark selected closed the whole capture, because the key monitor took it first; it now turns that off, and the next Esc closes
+- [Changed] - Sources/CaptureModule/PinPanel.swift: the same recoloring in pin markup
+- [Added] - Tests/PolyMacCoreTests/SelectionViewTests.swift, AnnotationTextEditorTests.swift: Esc, recoloring and selecting through real key and mouse events
+- [Changed] - README.md, README.ko.md, docs/SECURITY.md, docs/SECURITY.ko.md, VERSION: document the above, 1.3.2
+
 [2026-12-15 14:38]
 - [Changed] - CHANGELOG.md: record the PR #60 (chore/1.3.0-release) push
 

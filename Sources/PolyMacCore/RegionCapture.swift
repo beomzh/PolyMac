@@ -183,7 +183,7 @@ final class RegionSelector {
     }
 
     /// 전체 화면을 덮는 창이라, 어떤 경우에도 빠져나올 수 있어야 한다 — 화면이 멈춘 것처럼 보이면 안 된다.
-    /// - Esc: PolyMac에 포커스가 없어도 동작 (전역 감시)
+    /// - Esc: PolyMac에 포커스가 없어도 동작 (전역 감시). 도구를 들고 있으면 도구부터 끄고, 한 번 더 누르면 닫는다
     /// - 모니터 연결·해제·덮개 닫기 등 화면 구성 변경: 즉시 취소 (오버레이 좌표가 틀어지므로)
     /// - 2분 동안 아무 조작이 없으면 자동 취소
     private func installSafetyNets() {
@@ -192,12 +192,12 @@ final class RegionSelector {
             guard isEscape(event) else { return event }
             // 글자 도구로 입력 중이면 Esc는 입력 취소에 쓴다
             if NSApp.keyWindow?.firstResponder is NSTextView { return event }
-            MainActor.assumeIsolated { self?.finish(nil) }
+            MainActor.assumeIsolated { self?.escape() }
             return nil
         }) { monitors.append(local) }
         if let global = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
             guard isEscape(event) else { return }
-            MainActor.assumeIsolated { self?.finish(nil) }
+            MainActor.assumeIsolated { self?.escape() }
         }) { monitors.append(global) }
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -209,6 +209,11 @@ final class RegionSelector {
             }
         }
         restartTimeout()
+    }
+
+    private func escape() {
+        if selectionViews.contains(where: { $0.stepBack() }) { return }
+        finish(nil)
     }
 
     private func restartTimeout() {
