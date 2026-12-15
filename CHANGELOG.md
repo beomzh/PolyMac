@@ -2,6 +2,29 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-15 14:19]
+- [Changed] - CHANGELOG.md: record the second PR #58 (feat/settings-redesign) push
+
+[2026-12-15 14:12]
+- [Fixed] - Sources/PolyMacApp/SettingsStyle.swift `SettingsHeader`: the tab description asked for the height of one character per line, so the Auto-Organize tab was taller than the window and its top, the sidebar and the Save row were cut off
+- [Changed] - Sources/PolyMacApp/Settings.swift `SettingsView`, Sources/OrganizeModule/OrganizeEditor.swift: the smallest Settings window now fits every tab
+- [Added] - Tests/PolyMacAppTests/SettingsLayoutTests.swift: every tab fits the smallest window
+- [Fixed] - Sources/PolyMacL10n/L10n.swift `override`: task-local, so tests that fix the language no longer change it for tests running at the same time (failed CI once)
+
+[2026-12-15 14:09]
+- [Changed] - CHANGELOG.md: record the PR #58 (feat/settings-redesign) push
+
+[2026-12-15 14:00]
+- [Changed] - Sources/PolyMacApp/Settings.swift, SettingsStyle.swift `SettingsGroup`, `IconTile`, `SettingsHeader`: Settings looked plain; the sidebar and the feature list are grouped with one icon color per group, and each tab has a title area
+- [Added] - Sources/PolyMacCore/AppTheme.swift `AppTheme`, Sources/PolyMacApp/Appearance.swift `AppearancePane`: choose the system setting, Light (white), Gray (the macOS default), Dark or Custom colors for PolyMac windows
+- [Changed] - Sources/UninstallerModule/UninstallerView.swift, Sources/PolyMacApp/Onboarding.swift, Sources/PolyMacCore/SystemSupport.swift `bringToFront`: the uninstaller and welcome windows follow the chosen colors
+- [Added] - Sources/PolyMacApp/HelpSearch.swift `HelpTopic`, `HelpSearch`, AppDelegate.swift: a Help menu whose search finds settings and opens their tab
+- [Added] - Tests/PolyMacCoreTests/AppThemeTests.swift: saved choice, backgrounds and readable text
+- [Added] - Tests/PolyMacAppTests/PolyMacAppTests.swift: groups and help search
+- [Changed] - Sources/PolyMacL10n/Catalog+ja, +zhHans, +zhHant: 38 new strings each
+- [Changed] - README.md, README.ko.md: appearance, Help search
+- [Changed] - VERSION: 1.2.5
+
 [2026-12-15 13:27]
 - [Changed] - CHANGELOG.md: record the PR #57 (feat/uninstaller-settings-tab) push
 

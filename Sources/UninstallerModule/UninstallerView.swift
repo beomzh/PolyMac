@@ -12,9 +12,11 @@ struct UninstallerView: View {
         HStack(spacing: 0) {
             sidebar
                 .frame(width: 280)
+                .themedSidebar()
             Divider()
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .themedContent()
         }
         .frame(minWidth: 860, minHeight: 560)
         .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in

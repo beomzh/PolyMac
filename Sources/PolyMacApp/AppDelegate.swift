@@ -16,6 +16,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Settin
     private let registry = ModuleRegistry()
     private lazy var services = ServicesProvider(registry: registry)
     private var statusItem: NSStatusItem?
+    private lazy var helpSearch = HelpSearch { [weak self] tab in
+        guard let self else { return }
+        SettingsWindow.shared.show(host: self, tab: tab)
+    }
     private let logger = Logger(subsystem: "dev.polymac", category: "app")
 
     private var version: String {
@@ -23,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Settin
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppTheme.shared.apply()
         let modules: [any PolyMacModule.Type] = [
             WindowModule.self, CaptureModule.self, OCRModule.self, ClipboardModule.self,
             FinderModule.self, NormalizeModule.self, OrganizeModule.self, KeyboardModule.self, UninstallerModule.self,
@@ -40,7 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Settin
         for descriptor in registry.descriptors where isEnabled(descriptor) {
             activate(descriptor)
         }
-        NSApp.mainMenu = Self.makeMainMenu(target: self)
+        installMainMenu()
+        NSApp.registerUserInterfaceItemSearchHandler(helpSearch)
         // Finder 우클릭 메뉴 (Info.plist NSServices)
         NSApp.servicesProvider = services
         NSUpdateDynamicServices()
@@ -205,7 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Settin
             registry.deactivate(d.id)
             activate(d)
         }
-        NSApp.mainMenu = Self.makeMainMenu(target: self)
+        installMainMenu()
         logger.info("language changed: \(L10n.resolved.rawValue, privacy: .public)")
     }
 
@@ -278,16 +284,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Settin
         menu.addItem(NSMenuItem(title: L("PolyMac 종료", "Quit PolyMac"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
-    /// 화면에는 안 보이지만 키 조합을 처리하는 기본 메뉴.
+    private func installMainMenu() {
+        let (main, help) = Self.makeMainMenu(target: self)
+        NSApp.mainMenu = main
+        NSApp.helpMenu = help // macOS가 이 메뉴에 검색 칸을 넣어 준다
+    }
+
+    /// 사용 설명서(README)를 화면 언어에 맞춰 브라우저로 연다
+    @objc private func openManual() {
+        let file: String
+        switch L10n.resolved {
+        case .ko: file = "README.ko.md"
+        case .ja: file = "README.ja.md"
+        case .zhHans: file = "README.zh-Hans.md"
+        case .zhHant: file = "README.zh-Hant.md"
+        default: file = "README.md"
+        }
+        if let url = URL(string: "https://github.com/beomzh/PolyMac/blob/main/\(file)") { NSWorkspace.shared.open(url) }
+    }
+
+    /// 창이 떠 있을 때만 보이지만 키 조합은 늘 처리하는 기본 메뉴.
     /// 메뉴바 전용 앱이라 이게 없으면 ⌘W(창 닫기)·검색창의 ⌘C/⌘V/⌘A가 동작하지 않는다.
-    private static func makeMainMenu(target: AppDelegate) -> NSMenu {
+    private static func makeMainMenu(target: AppDelegate) -> (main: NSMenu, help: NSMenu) {
         let main = NSMenu()
-        func submenu(_ title: String, _ items: [NSMenuItem]) {
+        @discardableResult
+        func submenu(_ title: String, _ items: [NSMenuItem]) -> NSMenu {
             let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
             let menu = NSMenu(title: title)
             items.forEach(menu.addItem)
             item.submenu = menu
             main.addItem(item)
+            return menu
         }
         let settings = NSMenuItem(title: L("환경 설정…", "Settings…"), action: #selector(openSettings), keyEquivalent: ",")
         settings.target = target
@@ -302,7 +329,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Settin
             NSMenuItem(title: L("모두 선택", "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"),
         ])
         submenu(L("윈도우", "Window"), [NSMenuItem(title: L("닫기", "Close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")])
-        return main
+        let manual = NSMenuItem(title: L("사용 설명서 (브라우저에서 열기)", "User Guide (Opens in Browser)"), action: #selector(openManual), keyEquivalent: "")
+        manual.target = target
+        let guide = NSMenuItem(title: L("시작 안내…", "Welcome Guide…"), action: #selector(openGuide), keyEquivalent: "")
+        guide.target = target
+        return (main, submenu(L("도움말", "Help"), [manual, guide]))
     }
 
     /// ⌘Q: PolyMac 창(설정·앱 삭제)이 떠 있으면 그 창만 닫고, 없을 때만 종료 — 메뉴바 앱이 실수로 꺼지지 않게

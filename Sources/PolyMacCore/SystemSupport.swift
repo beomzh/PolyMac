@@ -299,7 +299,10 @@ public extension NSWindow {
     /// 메뉴바 앱(LSUIElement)의 창을 다른 앱 창보다 앞에 띄운다. macOS 14부터 활성화 요청은 거절될 수 있어
     /// (그러면 창이 다른 앱 뒤에 뜬다) 창 순서는 orderFrontRegardless로 따로 올리고, 메뉴가 닫힌 뒤 한 번 더 시도한다.
     func bringToFront() {
-        if self is ClosableWindow { DockPresence.update(showing: self) } // Dock 아이콘을 먼저 띄워야 앞으로 오기도 쉽다
+        if let window = self as? ClosableWindow {
+            AppTheme.shared.style(window)
+            DockPresence.update(showing: window) // Dock 아이콘을 먼저 띄워야 앞으로 오기도 쉽다
+        }
         NSApp.activate()
         makeKeyAndOrderFront(nil)
         orderFrontRegardless()

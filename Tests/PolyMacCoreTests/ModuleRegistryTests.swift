@@ -26,9 +26,10 @@ private final class FakeModule: PolyMacModule {
 }
 
 @Test func displayNameFollowsLanguage() {
-    defer { L10n.override = nil }
-    L10n.override = .en
-    #expect(FakeModule.descriptor.displayName == "Fake")
-    L10n.override = .ko
-    #expect(FakeModule.descriptor.displayName == "가짜")
+    L10n.$override.withValue(.en) {
+        #expect(FakeModule.descriptor.displayName == "Fake")
+    }
+    L10n.$override.withValue(.ko) {
+        #expect(FakeModule.descriptor.displayName == "가짜")
+    }
 }

@@ -13,8 +13,9 @@ public enum AppLanguage: String, CaseIterable, Sendable {
 public enum L10n {
     public static let defaultsKey = "app.language"
 
-    /// 테스트에서 언어를 고정할 때만 쓴다 (설정에 저장하지 않음)
-    nonisolated(unsafe) public static var override: AppLanguage?
+    /// 테스트에서 언어를 고정할 때만 쓴다 (설정에 저장하지 않음).
+    /// 함께 도는 다른 테스트의 언어를 바꾸지 않게 그 작업 안에서만 적용된다: `L10n.$override.withValue(.ko) { … }`
+    @TaskLocal public static var override: AppLanguage?
 
     nonisolated(unsafe) private static var cached: AppLanguage = {
         AppLanguage(rawValue: UserDefaults.standard.string(forKey: defaultsKey) ?? "") ?? .system
