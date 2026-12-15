@@ -31,8 +31,8 @@ public final class UninstallerModule: PolyMacModule {
         return [open, orphans].map { $0.target = self; return $0 }
     }
 
-    /// 메뉴바 맨 위 "앱 완전 삭제…"에서 부른다
-    public func openWindow() { window.show(mode: .apps) }
+    /// 메뉴바 맨 위 "앱 완전 삭제…"와 환경 설정에서 부른다. leftovers: 이미 지운 앱의 흔적 탭으로
+    public func openWindow(leftovers: Bool = false) { window.show(mode: leftovers ? .orphans : .apps) }
 
     @objc private func openApps() { window.show(mode: .apps) }
     @objc private func openOrphans() { window.show(mode: .orphans) }

@@ -46,7 +46,7 @@ import Testing
 
     /// 모듈이 이름으로 탭을 열어 달라고 한다 (SettingsRequest.open, 예: 자동 정리 › 규칙 편집…)
     @Test func tabsOpenByName() {
-        for name in ["organize", "permissions", "clipboard", "window", "ocr", "finder", "normalize", "shortcuts"] {
+        for name in ["organize", "permissions", "clipboard", "window", "ocr", "finder", "normalize", "uninstaller", "shortcuts"] {
             #expect(SettingsWindow.Tab(rawValue: name) != nil, "\(name)")
         }
     }

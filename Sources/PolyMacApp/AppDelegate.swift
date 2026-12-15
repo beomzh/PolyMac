@@ -234,7 +234,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Settin
         menu.addItem(.separator())
 
         // 자주 여는 창은 맨 위에 바로
-        let uninstall = NSMenuItem(title: L("앱 완전 삭제…", "Uninstall an App…"), action: #selector(openUninstaller), keyEquivalent: "")
+        let uninstall = NSMenuItem(title: L("앱 완전 삭제…", "Uninstall an App…"), action: #selector(openUninstallerFromMenu), keyEquivalent: "")
         uninstall.target = self
         uninstall.image = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)
         uninstall.isEnabled = registry.isActive("uninstaller")
@@ -319,8 +319,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Settin
         }
     }
 
-    @objc private func openUninstaller() {
-        (registry.module("uninstaller") as? UninstallerModule)?.openWindow()
+    @objc private func openUninstallerFromMenu() { openUninstaller(leftovers: false) }
+
+    func openUninstaller(leftovers: Bool) {
+        (registry.module(UninstallerModule.descriptor.id) as? UninstallerModule)?.openWindow(leftovers: leftovers)
     }
 
     private func disabled(_ title: String) -> NSMenuItem {
