@@ -171,6 +171,7 @@ final class PinPanel: NSPanel {
                 break
             }
         }
+        bar.onColor = { [weak self] color in (self?.contentView as? PinCanvasView)?.recolor(color) ?? false }
         let panel = NSPanel(contentRect: NSRect(origin: .zero, size: bar.frame.size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.backgroundColor = .clear
         panel.isOpaque = false
@@ -368,6 +369,7 @@ private final class PinCanvasView: NSView, NSDraggingSource {
     init(frame: NSRect, image: CGImage) {
         self.image = image
         super.init(frame: frame)
+        textEditor.onColorKey = { [weak self] in self?.pin?.markupBar?.selectColor($0) }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -383,6 +385,9 @@ private final class PinCanvasView: NSView, NSDraggingSource {
         if pin.isEditingMarkup { textEditor.draw(in: ctx) }
         ctx.restoreGState()
     }
+
+    /// 입력 중인 글자나 고른 표시의 색 바꾸기
+    func recolor(_ color: NSColor) -> Bool { textEditor.recolor(color) }
 
     func finishTextEditing() {
         textEditor.commitInput()
@@ -560,8 +565,8 @@ private final class PinCanvasView: NSView, NSDraggingSource {
         if finished.isMeaningful, let pin {
             textEditor.willChange()
             pin.annotations.append(finished)
-            // 그린 상자는 바로 골라 둔다 — 손잡이로 크기를 고치거나 옮길 수 있게
-            if finished.isBox { textEditor.select(pin.annotations.count - 1) }
+            // 그린 상자·화살표는 바로 골라 둔다 — 색을 바꾸거나 손잡이로 크기를 고칠 수 있게
+            if finished.staysSelected { textEditor.select(pin.annotations.count - 1) }
         }
         drawing = nil
         needsDisplay = true

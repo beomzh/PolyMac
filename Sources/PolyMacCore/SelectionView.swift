@@ -54,6 +54,8 @@ final class SelectionView: NSView {
     private var toolbar: AnnotationToolbar?
     private lazy var textEditor = AnnotationTextEditor(view: self, get: { [unowned self] in annotations }, set: { [unowned self] in annotations = $0 },
                                                        toView: { [unowned self] in NSPoint(x: $0.x + selection.minX, y: $0.y + selection.minY) })
+    /// Esc로 먼저 끌 것이 있는지: 들고 있는 도구, 고른 표시, 그리던 표시
+    private var canStepBack: Bool { toolbar?.selectedTool != nil || textEditor.selected != nil || drawing != nil }
     private var lastExtent: NSRect?
 
     var onFinish: ((Outcome?) -> Void)?
@@ -243,7 +245,7 @@ final class SelectionView: NSView {
                 ("← ↑ ↓ →", L("1px 이동 (⇧ 10px)", "move 1px (⇧ 10px)")),
                 ("R A P", L("사각형 · 화살표 · 펜", "box · arrow · pen")),
                 ("E M N", L("글자 · 모자이크 · 번호", "text · mosaic · number")),
-                ("1 ~ 8", L("색상 (1 빨강)", "color (1 red)")),
+                ("1 ~ 8", L("색상 (고른 표시도 바뀜)", "color (selected mark too)")),
                 ("⌘Z", L("표시 되돌리기", "undo markup")),
                 ("T", L("텍스트 추출", "extract text")),
                 ("G", L("표 추출", "extract table")),
@@ -251,7 +253,7 @@ final class SelectionView: NSView {
                 ("F", L("화면에 고정", "pin to screen")),
                 ("⌘S", L("파일로 저장", "save to file")),
                 ("↩  ⌘C", L("복사하고 닫기", "copy and close")),
-                ("Esc", L("취소", "cancel")),
+                ("Esc", canStepBack ? L("도구 끄기", "turn off tool") : L("취소", "cancel")),
             ]
         } else {
             rows = [
@@ -569,8 +571,8 @@ final class SelectionView: NSView {
             if let finished = drawing, finished.isMeaningful {
                 textEditor.willChange()
                 annotations.append(finished)
-                // 그린 상자는 바로 골라 둔다 — 손잡이로 크기를 고치거나 옮길 수 있게
-                if finished.isBox { textEditor.select(annotations.count - 1) }
+                // 그린 상자·화살표는 바로 골라 둔다 — 색을 바꾸거나 손잡이로 크기를 고칠 수 있게
+                if finished.staysSelected { textEditor.select(annotations.count - 1) }
             }
             drawing = nil
         case .editingText:
@@ -627,8 +629,8 @@ final class SelectionView: NSView {
 
     override func keyDown(with event: NSEvent) {
         onActivity?()
-        if event.keyCode == 53 { // Esc: 고른 글자가 있으면 고르기만 푼다
-            if textEditor.selected != nil { textEditor.select(nil) } else { onFinish?(nil) }
+        if event.keyCode == 53 {
+            if !stepBack() { onFinish?(nil) }
             return
         }
         if event.keyCode == 51 || event.keyCode == 117, textEditor.deleteSelected() { return }
@@ -675,6 +677,22 @@ final class SelectionView: NSView {
         }
     }
 
+    /// Esc 한 번: 도구를 들고 있거나 고른 표시가 있으면 그것만 끄고 true. 끌 것이 없으면 false (캡처를 닫는다).
+    func stepBack() -> Bool {
+        guard canStepBack else { return false }
+        onActivity?()
+        if drawing != nil {
+            drawing = nil
+            drag = nil
+        }
+        toolbar?.select(nil)
+        textEditor.updateHover(at: nil, color: .clear)
+        textEditor.select(nil)
+        if let mouse { updateCursor(at: mouse) }
+        needsDisplay = true
+        return true
+    }
+
     /// ⇧를 누를 때마다 RGB ↔ HEX
     override func flagsChanged(with event: NSEvent) {
         if event.keyCode == 56 || event.keyCode == 60, event.modifierFlags.contains(.shift) {
@@ -699,7 +717,7 @@ final class SelectionView: NSView {
             guard let self else { return }
             self.onActivity?()
             switch action {
-            case .tool: if let mouse = self.mouse { self.updateCursor(at: mouse) }
+            case .tool: self.toolChanged()
             case .undo: self.undoAnnotation()
             case .ocr: self.complete(.ocr)
             case .table: self.complete(.table)
@@ -710,6 +728,12 @@ final class SelectionView: NSView {
             case .cancel: self.onFinish?(nil)
             }
         }
+        bar.onColor = { [weak self] color in
+            guard let self else { return false }
+            self.onActivity?()
+            return self.textEditor.recolor(color)
+        }
+        textEditor.onColorKey = { [weak bar] in bar?.selectColor($0) }
         addSubview(bar)
         toolbar = bar
         placeToolbar()
@@ -728,6 +752,12 @@ final class SelectionView: NSView {
 
     private func pick(_ tool: AnnotationTool) {
         toolbar?.select(toolbar?.selectedTool == tool ? nil : tool)
+        toolChanged()
+    }
+
+    private func toolChanged() {
+        if let mouse { updateCursor(at: mouse) }
+        needsDisplay = true // 왼쪽 아래 안내의 Esc 설명이 바뀐다
     }
 
     private func undoAnnotation() {

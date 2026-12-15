@@ -30,7 +30,7 @@ PolyMac is built to **work entirely on your own Mac**. It bundles powerful capab
 - Key remapping (`KeyboardModule`) **doesn't read key presses**: it sets the system's `UserKeyMapping` on each keyboard (the same method as `hidutil`) without opening the device. It restores the keys when turned off or on quit, leaves mappings set by other tools alone, and the system drops the mapping at restart.
 
 ## 2-1. Full-screen overlays
-- **Any window that covers the whole screen, such as capture area selection, must always offer a way out**: `Esc` regardless of focus, right-click, automatic cancel when the screen layout changes, and automatic cancel after 60 seconds.
+- **Any window that covers the whole screen, such as capture area selection, must always offer a way out**: `Esc` regardless of focus (twice if a drawing tool is on), right-click, automatic cancel when the screen layout changes, and automatic cancel after 60 seconds.
 - Work that synchronously asks other apps or Finder (AppleScript and the like) is never done on the main thread.
 
 ## 3. Clipboard history

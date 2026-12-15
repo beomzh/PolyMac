@@ -19,7 +19,7 @@ public enum AnnotationTool: String, CaseIterable, Sendable {
     var title: String {
         switch self {
         case .rectangle: return L("사각형 (R) — 드래그해 그리기. 테두리를 끌어 옮기고, 손잡이로 크기 조절, ⌫ 지우기", "Rectangle (R) — drag to draw. Drag the border to move, handles to resize, ⌫ to delete")
-        case .arrow: return L("화살표 (A)", "Arrow (A)")
+        case .arrow: return L("화살표 (A) — 드래그해 그리기. 도구를 끄고 누르면 다시 골라 옮기거나 색 바꾸기, ⌫ 지우기", "Arrow (A) — drag to draw. With no tool, click it to move or recolor, ⌫ to delete")
         case .pen: return L("펜 (P)", "Pen (P)")
         case .text: return L("글자 (E) — 누른 곳에 입력. 글자를 끌어 옮기고, 모서리로 크기 조절, 두 번 눌러 고치기, ⌫ 지우기", "Text (E) — click to type. Drag to move, corners to resize, double-click to edit, ⌫ to delete")
         case .mosaic: return L("모자이크 (M) — 가릴 곳을 드래그. 끌어 옮기고, 손잡이로 크기 조절, ⌫ 지우기", "Mosaic (M) — drag over what to hide. Drag to move, handles to resize, ⌫ to delete")
@@ -27,7 +27,8 @@ public enum AnnotationTool: String, CaseIterable, Sendable {
         }
     }
 
-    /// 이 도구를 든 채로 이미 그린 표시를 고를 수 있는지 (도구 없음·글자·사각형·모자이크)
+    /// 이 도구를 든 채로 이미 그린 표시를 고를 수 있는지 (도구 없음·글자·사각형·모자이크).
+    /// 화살표·펜·번호는 겹쳐 그리는 일이 많아, 도구를 든 채로는 고르지 않고 새로 그린다.
     public static func editsMarks(_ tool: AnnotationTool?) -> Bool {
         tool == nil || tool == .text || tool == .rectangle || tool == .mosaic
     }
@@ -81,6 +82,34 @@ public struct Annotation {
         }
     }
 
+    /// 그린 직후 골라 둘 표시인지 — 상자는 손잡이로 고치게, 화살표는 바로 색을 바꾸게.
+    /// 펜·번호는 이어서 여러 개를 놓으므로 고르지 않는다.
+    public var staysSelected: Bool { isBox || tool == .arrow }
+
+    /// 표시가 차지하는 영역 (고른 표시의 테두리)
+    var bounds: CGRect {
+        switch tool {
+        case .text: return AnnotationRenderer.textBounds(self)
+        case .rectangle, .mosaic: return rect
+        case .number:
+            let radius = AnnotationRenderer.numberRadius + 3
+            return CGRect(x: points[0].x - radius, y: points[0].y - radius, width: radius * 2, height: radius * 2)
+        case .arrow, .pen:
+            let xs = points.map(\.x), ys = points.map(\.y)
+            let minX = xs.min() ?? 0, maxX = xs.max() ?? 0, minY = ys.min() ?? 0, maxY = ys.max() ?? 0
+            return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY).insetBy(dx: -8, dy: -8)
+        }
+    }
+
+    /// 선(화살표·펜)에서 point까지의 거리
+    func distanceToLine(_ point: CGPoint) -> CGFloat {
+        zip(points, points.dropFirst()).map { a, b in
+            let dx = b.x - a.x, dy = b.y - a.y, length = dx * dx + dy * dy
+            let t = length == 0 ? 0 : min(max(((point.x - a.x) * dx + (point.y - a.y) * dy) / length, 0), 1)
+            return hypot(point.x - a.x - t * dx, point.y - a.y - t * dy)
+        }.min() ?? .infinity
+    }
+
     /// 사각형·모자이크의 영역
     var rect: CGRect {
         let a = points[0], b = points[points.count - 1]
@@ -96,6 +125,8 @@ private extension NSColor {
 public enum AnnotationRenderer {
     /// 글자 크기 (포인트)
     public static let fontSize: CGFloat = 20
+    /// 번호 동그라미의 반지름 (포인트)
+    static let numberRadius: CGFloat = 13
 
     /// 모자이크가 가릴 원본 그림: 표시 좌표 (0,0)이 그림의 어디(포인트, 왼쪽 아래 기준)에 해당하는지
     public struct Source {
@@ -221,7 +252,7 @@ public enum AnnotationRenderer {
 
     /// 색 동그라미 안의 흰 숫자
     private static func drawNumber(_ number: Int, at center: CGPoint, color: NSColor, in ctx: CGContext) {
-        let radius: CGFloat = 13
+        let radius = numberRadius
         ctx.setFillColor(color.cgColor)
         ctx.fillEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
         ctx.setStrokeColor(NSColor.white.cgColor)
@@ -270,6 +301,8 @@ public final class AnnotationToolbar: NSView {
     ] }
 
     public var onAction: ((Action) -> Void)?
+    /// 색을 골랐을 때. 입력 중이거나 고른 표시에 적용했으면 true — 그때는 도구를 바꾸지 않는다.
+    public var onColor: ((NSColor) -> Bool)?
     public private(set) var selectedTool: AnnotationTool?
     public private(set) var color: NSColor = AnnotationToolbar.palette[0].color
 
@@ -307,6 +340,7 @@ public final class AnnotationToolbar: NSView {
             swatch.target = self
             swatch.action = #selector(swatchTapped(_:))
             swatch.tag = i
+            swatch.refusesFirstResponder = true // 글자를 입력하는 중에 눌러도 입력 칸이 그대로 있게
             swatch.toolTip = "\(entry.name) (\(i + 1))"
             swatch.isChosen = i == 0
             swatches.append(swatch)
@@ -385,6 +419,7 @@ public final class AnnotationToolbar: NSView {
         guard Self.palette.indices.contains(index) else { return }
         color = Self.palette[index].color
         for (i, s) in swatches.enumerated() { s.isChosen = i == index }
+        if onColor?(color) == true { return }
         // 색을 고르면 바로 그릴 수 있게, 도구가 없으면 사각형
         if selectedTool == nil {
             select(.rectangle)

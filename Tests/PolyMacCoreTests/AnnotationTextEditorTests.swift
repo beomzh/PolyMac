@@ -102,7 +102,7 @@ private final class Host {
     window.backgroundColor = .black
     window.contentView = view
     let top = NSPoint(x: 40, y: 80)
-    let input = AnnotationTextInput(in: view, at: top, text: "Hg글", color: .white, fontSize: 20, zoom: 1) { _ in }
+    let input = AnnotationTextInput(in: view, at: top, text: "Hg글", color: .white, fontSize: 20, zoom: 1) { _, _ in }
     let box = try #require(textInk(view) { field in field.layer?.borderWidth = 0 })
     var mark = Annotation(tool: .text, start: top, color: .white)
     mark.text = "Hg글"
@@ -194,4 +194,34 @@ private func box(_ tool: AnnotationTool = .rectangle, from a: CGPoint = CGPoint(
     #expect(host.editor.selected == 0)
     #expect(host.editor.deleteSelected())
     #expect(host.marks.isEmpty)
+}
+
+@MainActor @Test func everyLineMarkCanBePickedWithoutTool() {
+    var arrow = Annotation(tool: .arrow, start: CGPoint(x: 10, y: 10), color: .systemRed)
+    arrow.extend(to: CGPoint(x: 110, y: 110))
+    var pen = Annotation(tool: .pen, start: CGPoint(x: 200, y: 10), color: .systemRed)
+    pen.extend(to: CGPoint(x: 250, y: 60))
+    pen.extend(to: CGPoint(x: 300, y: 10))
+    var number = Annotation(tool: .number, start: CGPoint(x: 350, y: 200), color: .systemRed)
+    number.number = 1
+    let marks = [arrow, pen, number]
+    #expect(AnnotationTextEditor.hit(marks, at: CGPoint(x: 62, y: 58), tool: nil) == 0)
+    #expect(AnnotationTextEditor.hit(marks, at: CGPoint(x: 100, y: 20), tool: nil) == nil) // 선에서 먼 곳
+    #expect(AnnotationTextEditor.hit(marks, at: CGPoint(x: 250, y: 58), tool: nil) == 1)
+    #expect(AnnotationTextEditor.hit(marks, at: CGPoint(x: 358, y: 205), tool: nil) == 2)
+    #expect(AnnotationTextEditor.hit(marks, at: CGPoint(x: 62, y: 58), tool: .arrow) == nil) // 도구를 들고 있으면 새로 그린다
+}
+
+@MainActor @Test func recolorSkipsMosaicAndUndoes() {
+    var mosaic = Annotation(tool: .mosaic, start: CGPoint(x: 10, y: 10), color: .systemRed)
+    mosaic.extend(to: CGPoint(x: 60, y: 60))
+    let host = Host([mosaic, textMark()])
+    #expect(!host.editor.recolor(.systemBlue)) // 고른 것이 없다
+    host.editor.select(0)
+    #expect(!host.editor.recolor(.systemBlue))
+    host.editor.select(1)
+    #expect(host.editor.recolor(.systemBlue))
+    #expect(host.marks[1].color == .systemBlue)
+    #expect(host.editor.undo())
+    #expect(host.marks[1].color == .systemRed)
 }
