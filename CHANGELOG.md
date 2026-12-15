@@ -2,6 +2,9 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-15 14:09]
+- [Changed] - CHANGELOG.md: record the PR #58 (feat/settings-redesign) push
+
 [2026-12-15 14:00]
 - [Changed] - Sources/PolyMacApp/Settings.swift, SettingsStyle.swift `SettingsGroup`, `IconTile`, `SettingsHeader`: Settings looked plain; the sidebar and the feature list are grouped with one icon color per group, and each tab has a title area
 - [Added] - Sources/PolyMacCore/AppTheme.swift `AppTheme`, Sources/PolyMacApp/Appearance.swift `AppearancePane`: choose the system setting, Light (white), Gray (the macOS default), Dark or Custom colors for PolyMac windows
