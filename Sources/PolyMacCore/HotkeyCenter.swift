@@ -57,9 +57,10 @@ public struct KeyCombo: Hashable, Sendable {
         self.modifiers = Modifiers(rawValue: parts[1])
     }
 
-    private static let functionKeys: Set<Int> = [
+    /// F1부터 차례대로. 키 코드는 번호 순서가 아니어서(F1 = 122, F19 = 80) 정렬하면 이름이 뒤섞인다.
+    private static let functionKeys: [Int] = [
         kVK_F1, kVK_F2, kVK_F3, kVK_F4, kVK_F5, kVK_F6, kVK_F7, kVK_F8, kVK_F9, kVK_F10, kVK_F11, kVK_F12,
-        kVK_F13, kVK_F14, kVK_F15, kVK_F16, kVK_F17, kVK_F18, kVK_F19,
+        kVK_F13, kVK_F14, kVK_F15, kVK_F16, kVK_F17, kVK_F18, kVK_F19, kVK_F20,
     ]
 
     private static let keyNames: [Int: String] = {
@@ -82,7 +83,7 @@ public struct KeyCombo: Hashable, Sendable {
             (kVK_ANSI_5, "5"), (kVK_ANSI_6, "6"), (kVK_ANSI_7, "7"), (kVK_ANSI_8, "8"), (kVK_ANSI_9, "9"),
         ]
         letters.forEach { names[$0.0] = $0.1 }
-        for (i, code) in functionKeys.sorted().enumerated() { names[code] = "F\(i + 1)" }
+        for (i, code) in functionKeys.enumerated() { names[code] = "F\(i + 1)" }
         return names
     }()
 }

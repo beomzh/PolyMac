@@ -29,7 +29,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private var model: SettingsModel?
 
     enum Tab: String, CaseIterable, Identifiable {
-        case features, language, notifications, window, ocr, clipboard, finder, normalize, organize, shortcuts, permissions
+        case features, language, notifications, window, ocr, clipboard, finder, normalize, organize, keyboard, shortcuts, permissions
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -42,6 +42,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             case .finder: return L("Finder 도구", "Finder Tools")
             case .normalize: return L("한글 파일명", "Korean Filenames")
             case .organize: return L("자동 정리", "Auto-Organize")
+            case .keyboard: return L("키보드", "Keyboard")
             case .shortcuts: return L("단축키", "Shortcuts")
             case .permissions: return L("권한", "Permissions")
             }
@@ -57,6 +58,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             case .finder: return "macwindow.on.rectangle"
             case .normalize: return "folder.badge.gearshape"
             case .organize: return "tray.full"
+            case .keyboard: return "keyboard"
             case .shortcuts: return "command"
             case .permissions: return "lock.shield"
             }
@@ -284,6 +286,7 @@ struct SettingsView: View {
                 case .finder: FinderAppsPane()
                 case .normalize: NormalizePane()
                 case .organize: OrganizeRulesPane()
+                case .keyboard: KeyboardPane(settings: model)
                 case .shortcuts: ShortcutSettingsView(model: model.shortcuts)
                 case .permissions: PermissionsPane(model: model)
                 }

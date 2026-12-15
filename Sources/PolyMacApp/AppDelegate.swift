@@ -2,6 +2,7 @@ import AppKit
 import CaptureModule
 import ClipboardModule
 import FinderModule
+import KeyboardModule
 import NormalizeModule
 import OCRModule
 import OrganizeModule
@@ -24,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Settin
     func applicationDidFinishLaunching(_ notification: Notification) {
         let modules: [any PolyMacModule.Type] = [
             WindowModule.self, CaptureModule.self, OCRModule.self, ClipboardModule.self,
-            FinderModule.self, NormalizeModule.self, OrganizeModule.self, UninstallerModule.self,
+            FinderModule.self, NormalizeModule.self, OrganizeModule.self, KeyboardModule.self, UninstallerModule.self,
         ]
         modules.forEach(registry.register)
 

@@ -2,6 +2,16 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-15 11:13]
+- [Added] - Sources/KeyboardModule: change one key into another for all keyboards or per keyboard through `UserKeyMapping`; restored when turned off or on quit, reapplied on wake and reconnect (off by default)
+- [Added] - Sources/PolyMacApp/KeyboardPane.swift `KeyboardPane`: Keyboard tab with a clickable MacBook keyboard; keys that aren't in the picture can be typed (F17, Home, 0x6C)
+- [Fixed] - Sources/PolyMacCore/HotkeyCenter.swift `KeyCombo.keyNames`: function key names were numbered in key code order, so F1 was shown as F19 and F3 as F7; saved shortcuts were always correct
+- [Changed] - Sources/PolyMacApp/AppDelegate.swift, Settings.swift, Package.swift: register the module and its tab
+- [Added] - Sources/PolyMacL10n/Catalog+ja.swift, Catalog+zhHans.swift, Catalog+zhHant.swift: 41 strings for the Keyboard tab
+- [Added] - Tests/KeyboardModuleTests, Tests/PolyMacCoreTests/KeyComboNameTests.swift: key lookup, layout, storage, merging and function key names
+- [Changed] - README (5 languages), docs/ARCHITECTURE, docs/SECURITY: key remapping
+- [Changed] - VERSION: 1.2.3
+
 [2026-12-08 09:57]
 - [Changed] - CHANGELOG.md: record the PR #55 (fix/ocr-cold-start) push
 
