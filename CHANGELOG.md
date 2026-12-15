@@ -2,6 +2,50 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-15 16:14]
+- [Changed] - GitHub: pushed `feat/text-styles` and opened PR #62 (text styles, ellipses, number and arrow resizing, WASD, 1.3.3)
+
+[2026-12-15 16:10]
+- [Added] - Sources/PolyMacCore/AnnotationTextEditor.swift `arrowEnd`, `moveEnd`: drag either end of a selected arrow to change its length or direction, right after drawing it or later with the tool off
+- [Added] - Tests/PolyMacCoreTests/SelectionViewTests.swift: moving either end, undo, drawing the next arrow
+- [Changed] - README.md, README.ko.md: document arrow handles
+
+[2026-12-15 16:02]
+- [Added] - Sources/PolyMacCore/KeyInput.swift `moveStep`: W A S D move the capture area or the selected mark by 1px (⇧ 10px), like the arrow keys, in captures and pins
+- [Changed] - Sources/PolyMacCore/SelectionView.swift: the arrow tool moves from `A` to `C`, because `A` now moves left; `C` still copies the color under the cursor before an area is selected
+- [Fixed] - Sources/PolyMacCore/Annotation.swift `drawNumber`: the digit 1 looked shifted to the right in its circle; numbers are now centered by the font's own spacing
+- [Added] - Tests/PolyMacCoreTests/SelectionViewTests.swift, AnnotationTests.swift: movement keys, both uses of `C`, the position of 1
+- [Changed] - README.md, README.ko.md: document the keys
+
+[2026-12-15 15:49]
+- [Added] - Sources/PolyMacCore/AnnotationTextEditor.swift `numberResized`, Sources/PolyMacCore/Annotation.swift `numberRadius`, `nextNumberMark`: drag a corner to resize a number stamp around its center; the next number gets the same size
+- [Changed] - Sources/PolyMacCore/Annotation.swift `staysSelected`, `editsMarks`: a number you just placed stays selected, and clicking a number with the number tool selects it instead of stacking another
+- [Added] - Tests/PolyMacCoreTests/SelectionViewTests.swift: resizing numbers, the next size, undo
+- [Changed] - README.md, README.ko.md: document resizing numbers
+
+[2026-12-15 15:46]
+- [Added] - Sources/PolyMacCore/Annotation.swift `AnnotationTool.ellipse`, `squared`: an ellipse tool (`O`); hold ⇧ to draw a circle or a square
+- [Added] - Sources/PolyMacCore/AnnotationTextEditor.swift `hit`, `boxResized`: an ellipse is picked by its outline, then moved, resized, recolored and deleted like a rectangle; ⇧ on a corner handle keeps the sides equal
+- [Changed] - Sources/PolyMacCore/SelectionView.swift, Sources/CaptureModule/PinPanel.swift: the `O` key and shortcut hint in captures, ⇧ in captures and pins
+- [Added] - Tests/PolyMacCoreTests/SelectionViewTests.swift, AnnotationTextEditorTests.swift: drawing, circles, hit area, resizing
+- [Changed] - README.md, README.ko.md, docs/ROADMAP.md, docs/ROADMAP.ko.md: document the ellipse tool
+
+[2026-12-15 15:35]
+- [Added] - Sources/PolyMacCore/AnnotationTextLayout.swift `OutlinedLayoutManager`, `AnnotationTextLayout`: draw the outline behind the letters, so it no longer eats into their color and strokes; the input field and the final text share it
+- [Changed] - Sources/PolyMacCore/AnnotationTextEditor.swift `AnnotationTextInput`, `TypingHint`: font and size apply to the selected characters only, selected text keeps its color, and the typing hint is larger
+- [Changed] - Sources/PolyMacCore/AnnotationTextStyle.swift `AnnotationTextSpan`, `AnnotationTextTarget`: partial size and font; a partial change is not remembered for the next text
+- [Changed] - Sources/PolyMacCore/Annotation.swift `AnnotationRenderer.fitLineHeights`, `textFont`: line height follows the largest letter, bold uses the heaviest suitable face, and the toolbar keeps its right margin
+- [Changed] - Sources/PolyMacCore/SelectionView.swift `placeHints`: larger shortcut hints, moved to a corner that does not cover the capture or the toolbar when there is one
+- [Added] - Tests/PolyMacCoreTests/SelectionViewTests.swift: partial size and font, outline color, bold faces
+
+[2026-12-15 15:21]
+- [Added] - Sources/PolyMacCore/AnnotationTextStyle.swift `AnnotationTextSpan`, `AnnotationTextStyle`, `AnnotationTextBar`, `AnnotationFonts`: bold, strikethrough and color for part of a text, font and size for the whole text (the last font and size are remembered), and a second toolbar row for them
+- [Changed] - Sources/PolyMacCore/AnnotationTextEditor.swift `AnnotationTextInput`: styles the selected characters while typing (⌘B, ⌘⇧X, ⌘1-8, ⌘+ and ⌘−); pasted text keeps no formatting
+- [Changed] - Sources/PolyMacCore/Annotation.swift `AnnotationRenderer.drawText`: draws with TextKit, like the input field, because CTLineDraw does not draw strikethrough
+- [Changed] - Sources/PolyMacCore/SelectionView.swift, Sources/CaptureModule/PinPanel.swift: connect the text row in captures and pin markup
+- [Added] - Tests/PolyMacCoreTests/SelectionViewTests.swift: partial styles, font and size, undo, the text row
+- [Changed] - README.md, README.ko.md, VERSION: document text styles, 1.3.3
+
 [2026-12-15 15:07]
 - [Changed] - CHANGELOG.md: record the PR #61 (feat/recolor-marks) push
 

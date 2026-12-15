@@ -6,7 +6,7 @@ import VisionKit
 import os
 
 /// 화면 위에 떠 있는 캡처(핀). 드래그로 이동, ⌘드래그로 다른 앱에 PNG로 넣기, 스크롤로 확대/축소, ⌥+스크롤로 투명도, 더블클릭으로 닫기.
-/// 표시(사각형·화살표·펜)는 이미지에 굽지 않고 따로 들고 있어 우클릭 › 표시 편집으로 다시 고칠 수 있다.
+/// 표시(사각형·원·화살표·펜)는 이미지에 굽지 않고 따로 들고 있어 우클릭 › 표시 편집으로 다시 고칠 수 있다.
 /// 우클릭 › 텍스트 선택: 라이브 텍스트(VisionKit, 기기 안에서만)로 핀 위 글자를 드래그해 골라 복사한다.
 @MainActor
 final class PinPanel: NSPanel {
@@ -171,6 +171,12 @@ final class PinPanel: NSPanel {
                 break
             }
         }
+        bar.onTextChange = { [weak self] change in (self?.contentView as? PinCanvasView)?.applyText(change) ?? .none }
+        bar.onResize = { [weak self, weak bar] in
+            guard let self, let bar else { return }
+            self.editBar?.setContentSize(bar.frame.size)
+            self.placeEditBar()
+        }
         bar.onColor = { [weak self] color in (self?.contentView as? PinCanvasView)?.recolor(color) ?? false }
         let panel = NSPanel(contentRect: NSRect(origin: .zero, size: bar.frame.size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.backgroundColor = .clear
@@ -269,7 +275,7 @@ final class PinPanel: NSPanel {
             item.tag = tag
             return item
         }
-        menu.addItem(add(isEditingMarkup ? L("표시 편집 끝내기", "Finish Markup") : L("표시 편집 (사각형·화살표·펜)", "Markup (box, arrow, pen)"), isEditingMarkup ? #selector(finishEditingFromMenu) : #selector(beginEditing)))
+        menu.addItem(add(isEditingMarkup ? L("표시 편집 끝내기", "Finish Markup") : L("표시 편집 (사각형·원·화살표·펜)", "Markup (box, ellipse, arrow, pen)"), isEditingMarkup ? #selector(finishEditingFromMenu) : #selector(beginEditing)))
         menu.addItem(.separator())
         menu.addItem(add(L("복사", "Copy"), #selector(copyImage)))
         menu.addItem(add(L("저장…", "Save…"), #selector(saveImage)))
@@ -370,6 +376,8 @@ private final class PinCanvasView: NSView, NSDraggingSource {
         self.image = image
         super.init(frame: frame)
         textEditor.onColorKey = { [weak self] in self?.pin?.markupBar?.selectColor($0) }
+        textEditor.onTextKey = { [weak self] in self?.pin?.markupBar?.handleTextKey($0) ?? false }
+        textEditor.onTextTarget = { [weak self] in self?.pin?.markupBar?.showText($0) }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -388,6 +396,8 @@ private final class PinCanvasView: NSView, NSDraggingSource {
 
     /// 입력 중인 글자나 고른 표시의 색 바꾸기
     func recolor(_ color: NSColor) -> Bool { textEditor.recolor(color) }
+
+    func applyText(_ change: AnnotationTextChange) -> AnnotationTextTarget { textEditor.applyText(change) }
 
     func finishTextEditing() {
         textEditor.commitInput()
@@ -420,7 +430,7 @@ private final class PinCanvasView: NSView, NSDraggingSource {
         if let pin, pin.isEditingMarkup {
             let tool = pin.markupBar?.selectedTool
             let point = basePoint(event)
-            textEditor.updateHover(at: tool == .text ? point : nil, color: pin.markupBar?.color ?? .systemRed)
+            textEditor.updateHover(at: tool == .text ? point : nil, color: pin.markupBar?.color ?? .systemRed, style: pin.markupBar?.textStyle ?? AnnotationTextStyle())
             if let cursor = AnnotationTool.editsMarks(tool) ? textEditor.cursor(at: point, tool: tool) : nil {
                 cursor.set()
             } else {
@@ -452,11 +462,11 @@ private final class PinCanvasView: NSView, NSDraggingSource {
 
     /// 핀을 클릭해 앞으로 가져온 상태에서: Esc·⌫·⌦ 닫기, ⌘C 복사
     override func keyDown(with event: NSEvent) {
+        if textEditor.selected != nil, let move = event.moveStep {
+            _ = textEditor.nudge(dx: move.dx, dy: move.dy)
+            return
+        }
         switch Int(event.keyCode) {
-        case 123...126 where textEditor.selected != nil:
-            let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
-            let move = [123: (-step, 0), 124: (step, 0), 125: (0, -step), 126: (0, step)][Int(event.keyCode)] ?? (0, 0)
-            _ = textEditor.nudge(dx: move.0, dy: move.1)
         case 53 where textEditor.selected != nil:
             textEditor.select(nil)
         case 51 where textEditor.deleteSelected(), 117 where textEditor.deleteSelected():
@@ -466,7 +476,9 @@ private final class PinCanvasView: NSView, NSDraggingSource {
             else if pin?.isSelectingText == true, event.keyCode == 53 { pin?.endTextSelection() }
             else { pin?.closePin() }
         default:
-            if event.modifierFlags.contains(.command), event.latinKey == "c" {
+            if event.modifierFlags.contains(.command), pin?.markupBar?.handleTextKey(event) == true {
+                return
+            } else if event.modifierFlags.contains(.command), event.latinKey == "c" {
                 pin?.copyFromKeyboard()
             } else {
                 super.keyDown(with: event)
@@ -493,15 +505,14 @@ private final class PinCanvasView: NSView, NSDraggingSource {
                 }
             }
             if tool == .text || (tool == nil && event.clickCount == 2) {
-                textEditor.beginText(at: basePoint(event), color: color)
+                textEditor.beginText(at: basePoint(event), color: color, style: pin.markupBar?.textStyle ?? AnnotationTextStyle())
                 return
             }
         }
         if let pin, let tool = pin.markupBar?.selectedTool {
             let color = pin.markupBar?.color ?? .systemRed
             textEditor.select(nil)
-            drawing = Annotation(tool: tool, start: basePoint(event), color: color)
-            if tool == .number { drawing?.number = Annotation.nextNumber(after: pin.annotations) }
+            drawing = tool == .number ? .nextNumberMark(at: basePoint(event), color: color, after: pin.annotations) : Annotation(tool: tool, start: basePoint(event), color: color)
             return
         }
         let edges = resizeEdges(event)
@@ -545,11 +556,11 @@ private final class PinCanvasView: NSView, NSDraggingSource {
             return
         }
         if textEditor.selected != nil {
-            textEditor.dragged(to: basePoint(event))
+            textEditor.dragged(to: basePoint(event), square: event.modifierFlags.contains(.shift))
             return
         }
         guard drawing != nil else { return }
-        drawing?.extend(to: basePoint(event))
+        drawing?.extend(to: basePoint(event), square: event.modifierFlags.contains(.shift))
         needsDisplay = true
     }
 
@@ -565,7 +576,7 @@ private final class PinCanvasView: NSView, NSDraggingSource {
         if finished.isMeaningful, let pin {
             textEditor.willChange()
             pin.annotations.append(finished)
-            // 그린 상자·화살표는 바로 골라 둔다 — 색을 바꾸거나 손잡이로 크기를 고칠 수 있게
+            // 그린 상자·화살표·번호는 바로 골라 둔다 — 색을 바꾸거나 손잡이로 크기를 고칠 수 있게
             if finished.staysSelected { textEditor.select(pin.annotations.count - 1) }
         }
         drawing = nil

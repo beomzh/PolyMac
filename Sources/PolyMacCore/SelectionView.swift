@@ -14,7 +14,7 @@ final class CaptureBackgroundView: NSView {
 }
 
 /// 캡처 영역 선택·편집 화면 (모니터마다 하나). 배경 위에 투명하게 겹쳐
-/// 어둡게 덮기, 선택 영역, 돋보기, 크기, 단축키 안내, 표시(사각형·화살표·펜)를 그린다.
+/// 어둡게 덮기, 선택 영역, 돋보기, 크기, 단축키 안내, 표시(사각형·원·화살표·펜)를 그린다.
 final class SelectionView: NSView {
     struct Outcome {
         let image: CGImage
@@ -38,6 +38,7 @@ final class SelectionView: NSView {
     private let image: CGImage
     private let scale: CGFloat
     private let editing: Bool
+    private let defaults: UserDefaults
     /// 앞에 있는 창부터 (이 화면 기준 좌표)
     private let windowRects: [NSRect]
 
@@ -49,7 +50,7 @@ final class SelectionView: NSView {
     private var mouse: NSPoint?
     private var showsHex = false
     private var colorCopiedAt: Date?
-    private var annotations: [Annotation] = []
+    private(set) var annotations: [Annotation] = []
     private var drawing: Annotation?
     private var toolbar: AnnotationToolbar?
     private lazy var textEditor = AnnotationTextEditor(view: self, get: { [unowned self] in annotations }, set: { [unowned self] in annotations = $0 },
@@ -57,12 +58,14 @@ final class SelectionView: NSView {
     /// Esc로 먼저 끌 것이 있는지: 들고 있는 도구, 고른 표시, 그리던 표시
     private var canStepBack: Bool { toolbar?.selectedTool != nil || textEditor.selected != nil || drawing != nil }
     private var lastExtent: NSRect?
+    private var hintsOrigin = NSPoint(x: 16, y: 16)
 
     var onFinish: ((Outcome?) -> Void)?
     var onActivity: (() -> Void)?
     var onSelectionStarted: (() -> Void)?
 
-    init(frame: NSRect, image: CGImage, scale: CGFloat, editing: Bool, windowRects: [NSRect]) {
+    init(frame: NSRect, image: CGImage, scale: CGFloat, editing: Bool, windowRects: [NSRect], defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         self.image = image
         self.scale = scale
         self.editing = editing
@@ -97,6 +100,7 @@ final class SelectionView: NSView {
         drawing = nil
         toolbar?.removeFromSuperview()
         toolbar = nil
+        placeHints()
         needsDisplay = true
     }
 
@@ -236,14 +240,35 @@ final class SelectionView: NSView {
         return NSRect(origin: origin, size: size)
     }
 
-    /// 왼쪽 아래 단축키 안내 — 단계마다 내용이 바뀐다
+    private static let hintsRowHeight: CGFloat = 27
+
+    private static func hintsSize(rows: Int) -> NSSize {
+        NSSize(width: 376, height: CGFloat(rows) * hintsRowHeight + 48)
+    }
+
+    /// 단축키 안내가 캡처 영역이나 도구 막대를 가리지 않는 구석을 고른다. 없으면 왼쪽 아래.
+    private func placeHints() {
+        var origin = NSPoint(x: 16, y: 16)
+        if isSelected {
+            let size = Self.hintsSize(rows: 13), right = bounds.maxX - size.width - 16, top = bounds.maxY - size.height - 48 // 메뉴 막대 아래
+            let taken = [selection, toolbar?.frame ?? .zero]
+            origin = [origin, NSPoint(x: right, y: 16), NSPoint(x: 16, y: top), NSPoint(x: right, y: top)].first { corner in
+                !taken.contains { $0.intersects(NSRect(origin: corner, size: size)) }
+            } ?? origin
+        }
+        guard origin != hintsOrigin else { return }
+        hintsOrigin = origin
+        needsDisplay = true
+    }
+
+    /// 단축키 안내 — 단계마다 내용이 바뀐다
     private func drawHints(_ ctx: CGContext) {
         let rows: [(String, String)]
         if isSelected {
             rows = [
                 (L("드래그", "Drag"), L("안쪽: 이동 · 테두리: 크기 조절", "inside: move · edge: resize")),
-                ("← ↑ ↓ →", L("1px 이동 (⇧ 10px)", "move 1px (⇧ 10px)")),
-                ("R A P", L("사각형 · 화살표 · 펜", "box · arrow · pen")),
+                ("WASD ←↑↓→", L("1px 이동 (⇧ 10px)", "move 1px (⇧ 10px)")),
+                ("R O C P", L("사각형 · 원 · 화살표 · 펜", "box · ellipse · arrow · pen")),
                 ("E M N", L("글자 · 모자이크 · 번호", "text · mosaic · number")),
                 ("1 ~ 8", L("색상 (고른 표시도 바뀜)", "color (selected mark too)")),
                 ("⌘Z", L("표시 되돌리기", "undo markup")),
@@ -265,26 +290,26 @@ final class SelectionView: NSView {
                 ("Esc", L("취소", "cancel")),
             ]
         }
-        let rowHeight: CGFloat = 22
-        let panel = NSRect(x: 16, y: 16, width: 270, height: CGFloat(rows.count) * rowHeight + 38)
+        let rowHeight = Self.hintsRowHeight
+        let panel = NSRect(origin: hintsOrigin, size: Self.hintsSize(rows: rows.count))
         guard panel.intersects(ctx.boundingBoxOfClipPath) else { return }
         ctx.saveGState()
         ctx.addPath(CGPath(roundedRect: panel, cornerWidth: 10, cornerHeight: 10, transform: nil))
         ctx.setFillColor(NSColor.black.withAlphaComponent(0.72).cgColor)
         ctx.fillPath()
         ctx.restoreGState()
-        text(L("PolyMac 캡처", "PolyMac Capture"), at: NSPoint(x: panel.minX + 12, y: panel.maxY - 26), size: 13, weight: .semibold)
+        text(L("PolyMac 캡처", "PolyMac Capture"), at: NSPoint(x: panel.minX + 14, y: panel.maxY - 31), size: 16, weight: .semibold)
         for (i, row) in rows.enumerated() {
-            let y = panel.maxY - 52 - CGFloat(i) * rowHeight
-            keycap(row.0, at: NSPoint(x: panel.minX + 12, y: y), ctx)
-            text(row.1, at: NSPoint(x: panel.minX + 92, y: y + 2), size: 12)
+            let y = panel.maxY - 63 - CGFloat(i) * rowHeight
+            keycap(row.0, at: NSPoint(x: panel.minX + 14, y: y), ctx)
+            text(row.1, at: NSPoint(x: panel.minX + 136, y: y + 2), size: 14.5)
         }
     }
 
     private func keycap(_ key: String, at p: NSPoint, _ ctx: CGContext) {
-        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11, weight: .medium), .foregroundColor: NSColor.white]
+        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: NSColor.white]
         let size = (key as NSString).size(withAttributes: attrs)
-        let r = NSRect(x: p.x, y: p.y, width: max(size.width + 10, 20), height: 18)
+        let r = NSRect(x: p.x, y: p.y, width: max(size.width + 12, 24), height: 22)
         ctx.addPath(CGPath(roundedRect: r, cornerWidth: 4, cornerHeight: 4, transform: nil))
         ctx.setStrokeColor(NSColor.white.withAlphaComponent(0.6).cgColor)
         ctx.setLineWidth(1)
@@ -464,7 +489,8 @@ final class SelectionView: NSView {
         updateHover()
         updateCursor(at: p)
         if isSelected, editing {
-            textEditor.updateHover(at: toolbar?.selectedTool == .text && selection.contains(p) ? local(p) : nil, color: toolbar?.color ?? .systemRed)
+            textEditor.updateHover(at: toolbar?.selectedTool == .text && selection.contains(p) ? local(p) : nil, color: toolbar?.color ?? .systemRed,
+                                   style: toolbar?.textStyle ?? AnnotationTextStyle())
         }
         refresh()
     }
@@ -501,12 +527,12 @@ final class SelectionView: NSView {
             if let tool {
                 guard selection.contains(p) else { return }
                 if tool == .text {
-                    textEditor.beginText(at: local(p), color: toolbar?.color ?? .systemRed)
+                    textEditor.beginText(at: local(p), color: toolbar?.color ?? .systemRed, style: toolbar?.textStyle ?? AnnotationTextStyle())
                     return
                 }
                 textEditor.select(nil)
-                drawing = Annotation(tool: tool, start: local(p), color: toolbar?.color ?? .systemRed)
-                if tool == .number { drawing?.number = Annotation.nextNumber(after: annotations) }
+                let color = toolbar?.color ?? .systemRed
+                drawing = tool == .number ? .nextNumberMark(at: local(p), color: color, after: annotations) : Annotation(tool: tool, start: local(p), color: color)
                 drag = .annotating
                 return
             }
@@ -516,7 +542,7 @@ final class SelectionView: NSView {
             }
             // 도구를 고르지 않아도 영역 안을 두 번 누르면 글자를 넣는다
             if event.clickCount == 2, selection.contains(p) {
-                textEditor.beginText(at: local(p), color: toolbar?.color ?? .systemRed)
+                textEditor.beginText(at: local(p), color: toolbar?.color ?? .systemRed, style: toolbar?.textStyle ?? AnnotationTextStyle())
                 return
             }
             if selection.contains(p) {
@@ -551,9 +577,9 @@ final class SelectionView: NSView {
             setSelection(resized(original, h, to: p))
         case .annotating:
             let clamped = NSPoint(x: min(max(p.x, selection.minX), selection.maxX), y: min(max(p.y, selection.minY), selection.maxY))
-            drawing?.extend(to: local(clamped))
+            drawing?.extend(to: local(clamped), square: event.modifierFlags.contains(.shift), within: CGRect(origin: .zero, size: selection.size))
         case .editingText:
-            textEditor.dragged(to: local(p))
+            textEditor.dragged(to: local(p), square: event.modifierFlags.contains(.shift))
         case nil:
             break
         }
@@ -571,7 +597,7 @@ final class SelectionView: NSView {
             if let finished = drawing, finished.isMeaningful {
                 textEditor.willChange()
                 annotations.append(finished)
-                // 그린 상자·화살표는 바로 골라 둔다 — 색을 바꾸거나 손잡이로 크기를 고칠 수 있게
+                // 그린 상자·화살표·번호는 바로 골라 둔다 — 색을 바꾸거나 손잡이로 크기를 고칠 수 있게
                 if finished.staysSelected { textEditor.select(annotations.count - 1) }
             }
             drawing = nil
@@ -642,16 +668,14 @@ final class SelectionView: NSView {
             confirmSelection()
             return
         }
-        if !cmd, key == "c" { copyColor(); return }
+        // 영역을 고르기 전에는 돋보기의 색상 복사, 고른 뒤에는 화살표 도구
+        if !cmd, key == "c", !isSelected { copyColor(); return }
         guard isSelected else { return }
+        if cmd, toolbar?.handleTextKey(event) == true { return }
 
-        let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
-        switch Int(event.keyCode) {
-        case 123: if !textEditor.nudge(dx: -step, dy: 0) { nudge(-step, 0) }; return
-        case 124: if !textEditor.nudge(dx: step, dy: 0) { nudge(step, 0) }; return
-        case 125: if !textEditor.nudge(dx: 0, dy: -step) { nudge(0, -step) }; return
-        case 126: if !textEditor.nudge(dx: 0, dy: step) { nudge(0, step) }; return
-        default: break
+        if let move = event.moveStep {
+            if !textEditor.nudge(dx: move.dx, dy: move.dy) { nudge(move.dx, move.dy) }
+            return
         }
         if !cmd, let key, let n = Int(key), (1...AnnotationToolbar.palette.count).contains(n) {
             toolbar?.selectColor(n - 1)
@@ -663,7 +687,8 @@ final class SelectionView: NSView {
         case ("s", true): complete(.save)
         case ("\r", _): complete(.copy)
         case ("r", false): pick(.rectangle)
-        case ("a", false): pick(.arrow)
+        case ("o", false): pick(.ellipse)
+        case ("c", false): pick(.arrow)
         case ("p", false): pick(.pen)
         case ("e", false): pick(.text)
         case ("m", false): pick(.mosaic)
@@ -712,7 +737,7 @@ final class SelectionView: NSView {
     // MARK: - 도구 막대
 
     private func showToolbar() {
-        let bar = AnnotationToolbar(output: true)
+        let bar = AnnotationToolbar(output: true, defaults: defaults)
         bar.onAction = { [weak self] action in
             guard let self else { return }
             self.onActivity?()
@@ -733,7 +758,15 @@ final class SelectionView: NSView {
             self.onActivity?()
             return self.textEditor.recolor(color)
         }
+        bar.onTextChange = { [weak self] change in
+            guard let self else { return .none }
+            self.onActivity?()
+            return self.textEditor.applyText(change)
+        }
+        bar.onResize = { [weak self] in self?.placeToolbar() }
         textEditor.onColorKey = { [weak bar] in bar?.selectColor($0) }
+        textEditor.onTextKey = { [weak bar] in bar?.handleTextKey($0) ?? false }
+        textEditor.onTextTarget = { [weak bar] in bar?.showText($0) }
         addSubview(bar)
         toolbar = bar
         placeToolbar()
@@ -748,6 +781,7 @@ final class SelectionView: NSView {
         if origin.y + size.height > bounds.maxY - 8 { origin.y = selection.minY + 8 }  // 위도 없으면 영역 안쪽
         origin.x = min(max(origin.x, 8), bounds.maxX - size.width - 8)
         bar.setFrameOrigin(origin)
+        placeHints()
     }
 
     private func pick(_ tool: AnnotationTool) {

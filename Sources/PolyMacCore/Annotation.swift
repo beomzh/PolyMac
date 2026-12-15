@@ -3,11 +3,12 @@ import PolyMacL10n
 
 /// 캡처 위에 그리는 표시 도구.
 public enum AnnotationTool: String, CaseIterable, Sendable {
-    case rectangle, arrow, pen, text, mosaic, number
+    case rectangle, ellipse, arrow, pen, text, mosaic, number
 
     var symbol: String {
         switch self {
         case .rectangle: return "rectangle"
+        case .ellipse: return "circle"
         case .arrow: return "arrow.up.right"
         case .pen: return "scribble"
         case .text: return "textformat"
@@ -18,19 +19,20 @@ public enum AnnotationTool: String, CaseIterable, Sendable {
 
     var title: String {
         switch self {
-        case .rectangle: return L("사각형 (R) — 드래그해 그리기. 테두리를 끌어 옮기고, 손잡이로 크기 조절, ⌫ 지우기", "Rectangle (R) — drag to draw. Drag the border to move, handles to resize, ⌫ to delete")
-        case .arrow: return L("화살표 (A) — 드래그해 그리기. 도구를 끄고 누르면 다시 골라 옮기거나 색 바꾸기, ⌫ 지우기", "Arrow (A) — drag to draw. With no tool, click it to move or recolor, ⌫ to delete")
+        case .rectangle: return L("사각형 (R) — 드래그해 그리기 (⇧ 정사각형). 테두리를 끌어 옮기고, 손잡이로 크기 조절, ⌫ 지우기", "Rectangle (R) — drag to draw (⇧ for a square). Drag the border to move, handles to resize, ⌫ to delete")
+        case .ellipse: return L("원 (O) — 드래그해 그리기 (⇧ 정원). 테두리를 끌어 옮기고, 손잡이로 크기 조절, ⌫ 지우기", "Ellipse (O) — drag to draw (⇧ for a circle). Drag the border to move, handles to resize, ⌫ to delete")
+        case .arrow: return L("화살표 (C) — 드래그해 그리기. 양 끝의 손잡이로 길이·방향 바꾸기. 도구를 끄고 누르면 다시 골라 고치기, ⌫ 지우기", "Arrow (C) — drag to draw. Drag either end to change its length or direction. With no tool, click it to edit it again, ⌫ to delete")
         case .pen: return L("펜 (P)", "Pen (P)")
         case .text: return L("글자 (E) — 누른 곳에 입력. 글자를 끌어 옮기고, 모서리로 크기 조절, 두 번 눌러 고치기, ⌫ 지우기", "Text (E) — click to type. Drag to move, corners to resize, double-click to edit, ⌫ to delete")
         case .mosaic: return L("모자이크 (M) — 가릴 곳을 드래그. 끌어 옮기고, 손잡이로 크기 조절, ⌫ 지우기", "Mosaic (M) — drag over what to hide. Drag to move, handles to resize, ⌫ to delete")
-        case .number: return L("번호 (N) — 클릭할 때마다 1, 2, 3…", "Number (N) — each click adds 1, 2, 3…")
+        case .number: return L("번호 (N) — 클릭할 때마다 1, 2, 3… 끌어 옮기고, 모서리로 크기 조절, ⌫ 지우기", "Number (N) — each click adds 1, 2, 3… Drag to move, corners to resize, ⌫ to delete")
         }
     }
 
-    /// 이 도구를 든 채로 이미 그린 표시를 고를 수 있는지 (도구 없음·글자·사각형·모자이크).
-    /// 화살표·펜·번호는 겹쳐 그리는 일이 많아, 도구를 든 채로는 고르지 않고 새로 그린다.
+    /// 이 도구를 든 채로 이미 그린 표시를 고를 수 있는지 (도구 없음·글자·사각형·원·모자이크·번호).
+    /// 화살표·펜은 겹쳐 그리는 일이 많아, 도구를 든 채로는 고르지 않고 새로 그린다 (화살표는 방금 그린 것의 양 끝만 잡힌다).
     public static func editsMarks(_ tool: AnnotationTool?) -> Bool {
-        tool == nil || tool == .text || tool == .rectangle || tool == .mosaic
+        tool == nil || tool == .text || tool == .rectangle || tool == .ellipse || tool == .mosaic || tool == .number || tool == .arrow
     }
 
     /// 드래그하지 않고 클릭 한 번으로 놓는 도구
@@ -40,7 +42,7 @@ public enum AnnotationTool: String, CaseIterable, Sendable {
 /// 표시 하나. 좌표는 캡처 영역 왼쪽 아래 기준 포인트 — 이미지에 굽지 않고 따로 들고 있어 나중에 다시 고칠 수 있다.
 public struct Annotation {
     public var tool: AnnotationTool
-    /// 사각형·화살표: [시작, 끝], 펜: 지나간 점들
+    /// 사각형·원·화살표: [시작, 끝], 펜: 지나간 점들
     public var points: [CGPoint]
     public var color: NSColor
     public var lineWidth: CGFloat
@@ -48,8 +50,14 @@ public struct Annotation {
     public var text: String?
     /// 글자 도구의 크기 (포인트)
     public var fontSize: CGFloat = AnnotationRenderer.fontSize
+    /// 글자 도구의 글꼴 모음 이름. nil이면 시스템 글꼴
+    public var fontFamily: String?
+    /// 글자 일부의 볼드·취소선·색
+    public var spans: [AnnotationTextSpan] = []
     /// 번호 도구의 숫자 (points[0]이 동그라미 가운데)
     public var number: Int?
+    /// 번호 동그라미의 반지름 (포인트)
+    public var numberRadius: CGFloat = AnnotationRenderer.numberRadius
 
     public init(tool: AnnotationTool, start: CGPoint, color: NSColor, lineWidth: CGFloat = 3) {
         self.tool = tool
@@ -58,17 +66,39 @@ public struct Annotation {
         self.lineWidth = lineWidth
     }
 
+    /// 새로 놓을 번호 표시 — 숫자는 다음 번호, 크기는 마지막 번호와 같게
+    public static func nextNumberMark(at point: CGPoint, color: NSColor, after annotations: [Annotation]) -> Annotation {
+        var mark = Annotation(tool: .number, start: point, color: color)
+        mark.number = nextNumber(after: annotations)
+        if let last = annotations.last(where: { $0.tool == .number }) { mark.numberRadius = last.numberRadius }
+        return mark
+    }
+
     /// 다음 번호 — 이미 놓인 번호 중 가장 큰 것 + 1
     public static func nextNumber(after annotations: [Annotation]) -> Int {
         (annotations.compactMap(\.number).max() ?? 0) + 1
     }
 
-    public mutating func extend(to point: CGPoint) {
+    /// square: 사각형·원을 정사각형·정원으로 (⇧). limit: 그때 넘지 않을 영역
+    public mutating func extend(to point: CGPoint, square: Bool = false, within limit: CGRect? = nil) {
         switch tool {
+        case .rectangle where square, .ellipse where square:
+            points[1] = Self.squared(from: points[0], to: point, within: limit)
         case .pen: points.append(point)
         case .text, .number: points = [point, point] // 누른 채 끌면 놓을 자리를 옮긴다
         default: points[1] = point
         }
+    }
+
+    /// 긴 쪽에 맞춰 가로세로가 같아지는 맞은편 모서리. limit을 넘으면 그 안에 들어갈 만큼 줄인다.
+    static func squared(from anchor: CGPoint, to point: CGPoint, within limit: CGRect? = nil) -> CGPoint {
+        let dx = point.x - anchor.x, dy = point.y - anchor.y
+        var side = max(abs(dx), abs(dy))
+        if let limit {
+            side = min(side, dx < 0 ? anchor.x - limit.minX : limit.maxX - anchor.x, dy < 0 ? anchor.y - limit.minY : limit.maxY - anchor.y)
+            side = max(side, 0)
+        }
+        return CGPoint(x: anchor.x + (dx < 0 ? -side : side), y: anchor.y + (dy < 0 ? -side : side))
     }
 
     /// 클릭만 하고 끌지 않은 표시는 버린다 (글자·번호는 클릭으로 놓는다)
@@ -82,17 +112,17 @@ public struct Annotation {
         }
     }
 
-    /// 그린 직후 골라 둘 표시인지 — 상자는 손잡이로 고치게, 화살표는 바로 색을 바꾸게.
-    /// 펜·번호는 이어서 여러 개를 놓으므로 고르지 않는다.
-    public var staysSelected: Bool { isBox || tool == .arrow }
+    /// 그린 직후 골라 둘 표시인지 — 손잡이로 고치거나 바로 색을 바꾸게.
+    /// 펜은 이어서 여러 획을 그리므로 고르지 않는다.
+    public var staysSelected: Bool { isBox || tool == .arrow || tool == .number }
 
     /// 표시가 차지하는 영역 (고른 표시의 테두리)
     var bounds: CGRect {
         switch tool {
         case .text: return AnnotationRenderer.textBounds(self)
-        case .rectangle, .mosaic: return rect
+        case .rectangle, .ellipse, .mosaic: return rect
         case .number:
-            let radius = AnnotationRenderer.numberRadius + 3
+            let radius = numberRadius + Self.numberPadding
             return CGRect(x: points[0].x - radius, y: points[0].y - radius, width: radius * 2, height: radius * 2)
         case .arrow, .pen:
             let xs = points.map(\.x), ys = points.map(\.y)
@@ -110,7 +140,7 @@ public struct Annotation {
         }.min() ?? .infinity
     }
 
-    /// 사각형·모자이크의 영역
+    /// 사각형·원·모자이크의 영역
     var rect: CGRect {
         let a = points[0], b = points[points.count - 1]
         return CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(b.x - a.x), height: abs(b.y - a.y))
@@ -125,8 +155,8 @@ private extension NSColor {
 public enum AnnotationRenderer {
     /// 글자 크기 (포인트)
     public static let fontSize: CGFloat = 20
-    /// 번호 동그라미의 반지름 (포인트)
-    static let numberRadius: CGFloat = 13
+    /// 번호 동그라미의 처음 반지름 (포인트)
+    public static let numberRadius: CGFloat = 13
 
     /// 모자이크가 가릴 원본 그림: 표시 좌표 (0,0)이 그림의 어디(포인트, 왼쪽 아래 기준)에 해당하는지
     public struct Source {
@@ -151,7 +181,9 @@ public enum AnnotationRenderer {
             let start = a.points[0], end = a.points[a.points.count - 1]
             switch a.tool {
             case .rectangle:
-                ctx.stroke(CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y)))
+                ctx.stroke(a.rect)
+            case .ellipse:
+                ctx.strokeEllipse(in: a.rect)
             case .arrow:
                 let angle = atan2(end.y - start.y, end.x - start.x)
                 let head = max(14, a.lineWidth * 4.5)
@@ -171,9 +203,9 @@ public enum AnnotationRenderer {
             case .mosaic:
                 drawMosaic(a.rect, source: source, in: ctx)
             case .text:
-                drawText(a.text ?? "", at: start, size: a.fontSize, color: a.color, in: ctx)
+                drawText(a, in: ctx)
             case .number:
-                drawNumber(a.number ?? 0, at: start, color: a.color, in: ctx)
+                drawNumber(a.number ?? 0, at: start, radius: a.numberRadius, color: a.color, in: ctx)
             }
             ctx.restoreGState()
         }
@@ -207,66 +239,113 @@ public enum AnnotationRenderer {
         ctx.restoreGState()
     }
 
-    /// 여러 줄 글자. 바탕과 상관없이 보이게 반대색 테두리를 두른다.
-    private static func drawText(_ text: String, at topLeft: CGPoint, size: CGFloat, color: NSColor, in ctx: CGContext) {
-        let attributes = textAttributes(size: size, color: color)
-        let height = lineHeight(size)
-        // 입력 칸(TextKit)과 같은 기준선 — 줄 높이의 남는 부분은 글자 위로 간다
-        let baseline = height + textFont(size).descender
-        for (index, line) in text.components(separatedBy: "\n").enumerated() {
-            let ctLine = CTLineCreateWithAttributedString(NSAttributedString(string: line, attributes: attributes))
-            ctx.textPosition = CGPoint(x: topLeft.x, y: topLeft.y - baseline - height * CGFloat(index))
-            CTLineDraw(ctLine, ctx)
+    /// 여러 줄 글자 — 입력 칸과 같은 방법으로 그린다 (AnnotationTextLayout)
+    private static func drawText(_ annotation: Annotation, in ctx: CGContext) {
+        AnnotationTextLayout(attributedText(annotation)).draw(at: annotation.points[0], in: ctx)
+    }
+
+    /// 꾸밈까지 넣은 글자. zoom: 입력 칸을 확대해서 보여 줄 때
+    static func attributedText(_ annotation: Annotation, zoom: CGFloat = 1) -> NSAttributedString {
+        let result = NSMutableAttributedString(string: annotation.text ?? "")
+        for run in annotation.textRuns {
+            result.setAttributes(textAttributes(size: run.size ?? annotation.fontSize, zoom: zoom, color: run.color ?? annotation.color,
+                                                family: run.family ?? annotation.fontFamily, bold: run.bold, strikethrough: run.strikethrough), range: run.range)
+        }
+        fitLineHeights(result, zoom: zoom)
+        return result
+    }
+
+    /// 줄마다 높이를 그 줄에서 가장 큰 글자에 맞춘다. 한글·영문이 섞여도 줄이 들썩이지 않게 높이를 정해 둔다.
+    static func fitLineHeights(_ text: NSMutableAttributedString, zoom: CGFloat) {
+        let string = text.string as NSString
+        var start = 0
+        while start < string.length {
+            let line = string.paragraphRange(for: NSRange(location: start, length: 0))
+            var height: CGFloat = 0
+            text.enumerateAttributes(in: line) { attributes, _, _ in
+                guard let size = attributes[.polymacSize] as? CGFloat else { return }
+                height = max(height, lineHeight(size * zoom, family: attributes[.polymacFamily] as? String))
+            }
+            if height > 0, (text.attribute(.paragraphStyle, at: line.location, effectiveRange: nil) as? NSParagraphStyle)?.minimumLineHeight != height {
+                text.addAttribute(.paragraphStyle, value: paragraph(height), range: line)
+            }
+            start = NSMaxRange(line)
         }
     }
 
-    static func textFont(_ size: CGFloat) -> NSFont {
-        .systemFont(ofSize: size, weight: .semibold)
+    private static func paragraph(_ height: CGFloat) -> NSParagraphStyle {
+        let style = NSMutableParagraphStyle()
+        style.minimumLineHeight = height
+        style.maximumLineHeight = height
+        return style
     }
 
-    /// 줄 하나의 높이. 입력 칸도 같은 값을 써서 확정해도 글자가 움직이지 않는다.
-    static func lineHeight(_ size: CGFloat) -> CGFloat {
-        let font = textFont(size)
+    /// family: nil이나 빈 문자열이면 시스템 글꼴. 굵은 모양이 없는 글꼴이면 볼드도 같은 글꼴을 돌려준다 (OutlinedLayoutManager가 굵게 그린다).
+    static func textFont(_ size: CGFloat, family: String? = nil, bold: Bool = false) -> NSFont {
+        let system = NSFont.systemFont(ofSize: size, weight: bold ? .heavy : .medium)
+        guard let family, !family.isEmpty else { return system }
+        let manager = NSFontManager.shared
+        return (bold ? boldest(family).flatMap { NSFont(name: $0, size: size) } : nil)
+            ?? manager.font(withFamily: family, traits: [], weight: 5, size: size)
+            ?? manager.availableMembers(ofFontFamily: family)?.first.flatMap { $0.first as? String }.flatMap { NSFont(name: $0, size: size) }
+            ?? system
+    }
+
+    /// 보통 글자와 확실히 구별되게 Bold(9)보다 굵은 것까지(ExtraBold) 있으면 그것. 기울인 것은 뺀다.
+    private static func boldest(_ family: String) -> String? {
+        (NSFontManager.shared.availableMembers(ofFontFamily: family) ?? []).compactMap { member -> (name: String, weight: Int)? in
+            guard member.count >= 4, let name = member[0] as? String, let weight = member[2] as? Int, let traits = member[3] as? UInt,
+                  (8...11).contains(weight), !NSFontTraitMask(rawValue: traits).contains(.italicFontMask) else { return nil }
+            return (name, weight)
+        }.max { $0.weight < $1.weight }?.name
+    }
+
+    /// 줄 하나의 높이
+    static func lineHeight(_ size: CGFloat, family: String? = nil) -> CGFloat {
+        let font = textFont(size, family: family)
         return ceil(font.ascender - font.descender + font.leading + 2)
     }
 
-    /// 바탕과 상관없이 보이게 반대색 테두리를 두른 글자 모양
-    static func textAttributes(size: CGFloat, color: NSColor) -> [NSAttributedString.Key: Any] {
-        let style = NSMutableParagraphStyle()
-        let height = lineHeight(size)
-        style.minimumLineHeight = height
-        style.maximumLineHeight = height
-        return [.font: textFont(size), .foregroundColor: color, .paragraphStyle: style,
-                .strokeColor: color.brightness > 0.6 ? NSColor.black : NSColor.white, .strokeWidth: -3]
+    static func textAttributes(size: CGFloat, zoom: CGFloat = 1, color: NSColor, family: String? = nil, bold: Bool = false, strikethrough: Bool = false) -> [NSAttributedString.Key: Any] {
+        var attributes: [NSAttributedString.Key: Any] = [
+            .font: textFont(size * zoom, family: family, bold: bold), .foregroundColor: color,
+            .paragraphStyle: paragraph(lineHeight(size * zoom, family: family)),
+            .polymacSize: size, .polymacFamily: family ?? "", .polymacBold: bold,
+        ]
+        if strikethrough {
+            attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
+            attributes[.strikethroughColor] = color
+        }
+        return attributes
     }
 
     /// 글자가 차지하는 영역 (표시 좌표)
     public static func textBounds(_ annotation: Annotation) -> CGRect {
-        let lines = (annotation.text ?? "").components(separatedBy: "\n")
-        let attributes = textAttributes(size: annotation.fontSize, color: annotation.color)
-        let width = lines.map { NSAttributedString(string: $0, attributes: attributes).size().width }.max() ?? 0
-        let height = lineHeight(annotation.fontSize) * CGFloat(lines.count)
-        let top = annotation.points[0]
-        return CGRect(x: top.x, y: top.y - height, width: ceil(width), height: height)
+        let size = AnnotationTextLayout(attributedText(annotation)).size, top = annotation.points[0]
+        return CGRect(x: top.x, y: top.y - ceil(size.height), width: ceil(size.width), height: ceil(size.height))
     }
 
     /// 색 동그라미 안의 흰 숫자
-    private static func drawNumber(_ number: Int, at center: CGPoint, color: NSColor, in ctx: CGContext) {
-        let radius = numberRadius
+    private static func drawNumber(_ number: Int, at center: CGPoint, radius: CGFloat, color: NSColor, in ctx: CGContext) {
+        let scale = radius / numberRadius
         ctx.setFillColor(color.cgColor)
         ctx.fillEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
         ctx.setStrokeColor(NSColor.white.cgColor)
-        ctx.setLineWidth(2)
+        ctx.setLineWidth(2 * scale)
         ctx.strokeEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
         let textColor = color.brightness > 0.75 ? NSColor.black : NSColor.white
         let attributed = NSAttributedString(string: "\(number)", attributes: [
-            .font: NSFont.systemFont(ofSize: 15, weight: .bold), .foregroundColor: textColor,
+            .font: NSFont.systemFont(ofSize: 15 * scale, weight: .bold), .foregroundColor: textColor,
         ])
         let line = CTLineCreateWithAttributedString(attributed)
         // 글자 영역은 현재 글자 위치 기준으로 재므로, 앞 표시가 옮겨 둔 위치를 먼저 원점으로 돌린다
         ctx.textPosition = .zero
         let bounds = CTLineGetImageBounds(line, ctx)
-        ctx.textPosition = CGPoint(x: center.x - bounds.width / 2 - bounds.minX, y: center.y - bounds.height / 2 - bounds.minY)
+        // 가로는 잉크 영역이 아니라 글꼴이 정한 글자 폭의 가운데로 — 1은 세로획이 오른쪽에 있어 잉크 영역으로 맞추면 쏠려 보인다.
+        // 1만 있는 번호는 그래도 조금 남아서 더 옮긴다.
+        let width = CTLineGetTypographicBounds(line, nil, nil, nil)
+        let nudge = String(number).allSatisfy { $0 == "1" } ? radius * 0.035 : 0
+        ctx.textPosition = CGPoint(x: center.x - width / 2 - nudge, y: center.y - bounds.height / 2 - bounds.minY)
         CTLineDraw(line, ctx)
     }
 
@@ -306,11 +385,25 @@ public final class AnnotationToolbar: NSView {
     public private(set) var selectedTool: AnnotationTool?
     public private(set) var color: NSColor = AnnotationToolbar.palette[0].color
 
+    /// 글자 줄(글꼴·크기·볼드·취소선)에서 고쳤을 때. 어디에 적용했는지 돌려준다.
+    public var onTextChange: ((AnnotationTextChange) -> AnnotationTextTarget)?
+    /// 글자 줄이 나타나거나 사라져 막대 크기가 바뀌었을 때
+    public var onResize: (() -> Void)?
+    /// 새로 넣을 글자의 모양
+    public private(set) var textStyle: AnnotationTextStyle
+    /// 입력 중이거나 고른 글자의 모양 (없으면 nil)
+    private var targetStyle: AnnotationTextStyle?
+    private let defaults: UserDefaults
+    private var textBar: AnnotationTextBar!
+    private let rows = NSStackView()
+
     private var toolButtons: [AnnotationTool: NSButton] = [:]
     private var swatches: [SwatchButton] = []
 
     /// output: 캡처 직후(텍스트 추출·핀·저장·복사·취소) / false면 핀 편집용(완료만)
-    public init(output: Bool) {
+    public init(output: Bool, defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        textStyle = .load(from: defaults)
         super.init(frame: .zero)
         let background = NSVisualEffectView()
         background.material = .hudWindow
@@ -323,9 +416,17 @@ public final class AnnotationToolbar: NSView {
         let stack = NSStackView()
         stack.orientation = .horizontal
         stack.spacing = 2
-        stack.edgeInsets = NSEdgeInsets(top: 5, left: 8, bottom: 5, right: 8)
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
+        textBar = AnnotationTextBar(button: { [unowned self] in button($0, $1, $2) })
+        textBar.onChange = { [weak self] in self?.changeText($0) }
+        textBar.isHidden = true
+        rows.orientation = .vertical
+        rows.alignment = .leading
+        rows.spacing = 4
+        rows.edgeInsets = NSEdgeInsets(top: 5, left: 8, bottom: 5, right: 8)
+        rows.translatesAutoresizingMaskIntoConstraints = false
+        rows.addArrangedSubview(stack)
+        rows.addArrangedSubview(textBar)
+        addSubview(rows)
 
         for tool in AnnotationTool.allCases {
             let b = button(tool.symbol, tool.title, #selector(toolTapped(_:)))
@@ -374,10 +475,12 @@ public final class AnnotationToolbar: NSView {
             background.trailingAnchor.constraint(equalTo: trailingAnchor),
             background.topAnchor.constraint(equalTo: topAnchor),
             background.bottomAnchor.constraint(equalTo: bottomAnchor),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            stack.topAnchor.constraint(equalTo: topAnchor),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            rows.leadingAnchor.constraint(equalTo: leadingAnchor),
+            rows.trailingAnchor.constraint(equalTo: trailingAnchor),
+            rows.topAnchor.constraint(equalTo: topAnchor),
+            rows.bottomAnchor.constraint(equalTo: bottomAnchor),
+            // 세로로 쌓으면 오른쪽 여백(edgeInsets)이 지켜지지 않는다
+            stack.trailingAnchor.constraint(equalTo: rows.trailingAnchor, constant: -8),
         ])
         setFrameSize(fittingSize)
     }
@@ -387,6 +490,53 @@ public final class AnnotationToolbar: NSView {
     public func select(_ tool: AnnotationTool?) {
         selectedTool = tool
         for (t, b) in toolButtons { b.state = t == tool ? .on : .off }
+        updateTextBar()
+    }
+
+    /// 입력 중이거나 고른 글자가 바뀔 때마다 부른다
+    public func showText(_ style: AnnotationTextStyle?) {
+        targetStyle = style
+        updateTextBar()
+    }
+
+    /// 글자 줄은 글자를 다룰 때만 보인다
+    private func updateTextBar() {
+        textBar.show(targetStyle ?? textStyle)
+        let hidden = targetStyle == nil && selectedTool != .text
+        guard textBar.isHidden != hidden else { return }
+        textBar.isHidden = hidden
+        setFrameSize(fittingSize)
+        onResize?()
+    }
+
+    private func changeText(_ change: AnnotationTextChange) {
+        let target = onTextChange?(change) ?? .none
+        switch change {
+        case .bold: if target == .none { textStyle.bold.toggle() }
+        case .strikethrough: if target == .none { textStyle.strikethrough.toggle() }
+        // 글꼴·크기는 다음 글자와 다음 캡처에도 쓴다. 일부만 바꾼 것은 강조라서 기억하지 않는다.
+        case .size, .family:
+            guard target != .part else { break }
+            if case .size(let size) = change { textStyle.size = AnnotationTextStyle.clamped(size) }
+            if case .family(let family) = change { textStyle.family = family }
+            textStyle.save(to: defaults)
+        }
+        updateTextBar()
+    }
+
+    /// ⌘B 볼드, ⌘⇧X 취소선, ⌘+ ⌘− 크기. 글자 줄이 보일 때만 처리하고 true.
+    public func handleTextKey(_ event: NSEvent) -> Bool {
+        guard !textBar.isHidden else { return false }
+        let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        let size = (targetStyle ?? textStyle).size
+        switch (event.latinKey, flags) {
+        case ("b", .command): changeText(.bold)
+        case ("x", [.command, .shift]): changeText(.strikethrough)
+        case ("=", .command), ("+", .command), ("=", [.command, .shift]), ("+", [.command, .shift]): changeText(.size(size + 2))
+        case ("-", .command): changeText(.size(size - 2))
+        default: return false
+        }
+        return true
     }
 
     private func button(_ symbol: String, _ tip: String, _ action: Selector) -> NSButton {

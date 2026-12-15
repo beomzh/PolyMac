@@ -16,7 +16,7 @@ For version numbering see [RELEASING.md](RELEASING.md) — each stage below maps
 ## 0.2.0 — Capture · pin · markup (replaces Snipaste)
 - [x] Area selection overlay, automatic window detection, magnifier, color picker
 - [x] Pins: zoom, opacity, show on all Spaces
-- [x] Markup: rectangle, arrow, pen, text, mosaic, number stamp, **re-editable as vector layers**
+- [x] Markup: rectangle, ellipse, arrow, pen, text, mosaic, number stamp, **re-editable as vector layers**
 - [x] Save/copy
 - [x] Click-through pins, drag to export, recent capture history
 

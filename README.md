@@ -105,7 +105,7 @@ Then run `scripts/build-app.sh --install` → [reset permissions](#troubleshooti
 | `⌥⌘F` / `⌥⌘C` | Maximize / center |
 | `⌃⌥⌘→` / `⌃⌥⌘←` | Next / previous display |
 | `⌥⌘Z` | Undo window position |
-| `⌃⇧1` | Capture area → **editing toolbar** (box, arrow, pen, text, mosaic, numbers, extract text, pin, save, copy) |
+| `⌃⇧1` | Capture area → **editing toolbar** (box, ellipse, arrow, pen, text, mosaic, numbers, extract text, pin, save, copy) |
 | `⌃⇧2` | Select area → **extract text** → clipboard (Korean, English, Japanese, Chinese, QR) |
 | `⌃⇧3` | Capture area → **pin on screen** right away |
 | `⌃⇧4` | Clipboard image → pin on screen |
@@ -122,9 +122,10 @@ Then run `scripts/build-app.sh --install` → [reset permissions](#troubleshooti
 
 | Tool | Key |
 |---|---|
-| Box / arrow / pen | `R` / `A` / `P` (press again to deselect). A box you just drew stays selected: drag its handles to resize it, drag its border to move it, `⌫` to delete. Later, click its border with no tool or the box tool to select it again (a mosaic: click inside it). An arrow also stays selected after you draw it; later, turn the tool off and click the line of an arrow or pen stroke, or a number, to move or delete it |
-| Text / mosaic / numbers | `E` / `M` / `N` — text is typed right where you click. Hover to see a faint preview of where it goes, or double-click inside the area without choosing a tool. `↩` done, `⇧↩` new line, `Esc` cancel. Drag placed text to move it, drag a corner to resize, double-click to edit, `⌫` to delete (arrow keys move 1px, `⇧` 10px). Mosaic: drag over what to hide. Numbers: 1, 2, 3… on each click |
-| Color | The 8 dots on the toolbar or `1`–`8` — red (default), orange, yellow, green, blue, purple, black, white. If a mark is selected, or you just drew a box or an arrow, its color changes too (`⌘Z` to undo). While typing text, click a dot or press `⌘1`–`⌘8` |
+| Box / ellipse / arrow / pen | `R` / `O` / `C` / `P` (press again to deselect). Hold `⇧` while drawing or dragging a corner handle for a square or a circle. A box or an ellipse you just drew stays selected: drag its handles to resize it, drag its border to move it, `⌫` to delete. Later, click its border with no tool or the same tool to select it again (a mosaic: click inside it). An arrow also stays selected after you draw it: drag either end to change its length or direction; later, turn the tool off and click the line of an arrow or pen stroke, or a number, to move or delete it |
+| Text / mosaic / numbers | `E` / `M` / `N` — text is typed right where you click. Hover to see a faint preview of where it goes, or double-click inside the area without choosing a tool. `↩` done, `⇧↩` new line, `Esc` cancel. Drag placed text to move it, drag a corner to resize, double-click to edit, `⌫` to delete (arrow keys or `W` `A` `S` `D` move 1px, `⇧` 10px). Mosaic: drag over what to hide. Numbers: 1, 2, 3… on each click. Drag a corner to resize a number; the next one gets the size of the last |
+| Color | The 8 dots on the toolbar or `1`–`8` — red (default), orange, yellow, green, blue, purple, black, white. If a mark is selected, or you just drew a box, an ellipse or an arrow, its color changes too (`⌘Z` to undo). While typing text, click a dot or press `⌘1`–`⌘8` |
+| Text style | With the text tool on or a text selected, the toolbar shows a second row. **Font**, **size** (`⌘+`/`⌘−`), **bold** `⌘B`, **strikethrough** `⌘⇧X` and **color** apply only to the part you select while typing. With nothing selected, bold and strikethrough apply to what you type next, and font, size and color to the whole text. A font and size applied to the whole text are remembered for the next capture |
 | Undo | `⌘Z` |
 | Extract text / pin on screen / save | `T` / `F` / `⌘S` |
 | Extract table / translate (table macOS 26, translation macOS 15 or later) | `G` / `L` |
@@ -133,9 +134,9 @@ Then run `scripts/build-app.sh --install` → [reset permissions](#troubleshooti
 Letter shortcuts (R, A, P, T, F, C and so on) follow key positions even when a Korean input source is active.
 
 **Capture screen** — the screen dims, the cursor becomes a crosshair, and the keys available at that step appear at the bottom left.
-- **Magnifier**: 15×15 pixel zoom next to the cursor, coordinates, and the color at that point (RGB/HEX). `C` copies the color, `⇧` switches RGB↔HEX
+- **Magnifier**: 15×15 pixel zoom next to the cursor, coordinates, and the color at that point (RGB/HEX). `C` copies the color before you select an area, `⇧` switches RGB↔HEX
 - **Size**: pixel size at the top left of the selection
-- **Adjust the area** (after selecting): drag inside to move, drag **anywhere on the border** to resize (corners in two directions), arrow keys move 1px (`⇧` 10px), `⌘A` whole screen
+- **Adjust the area** (after selecting): drag inside to move, drag **anywhere on the border** to resize (corners in two directions), arrow keys or `W` `A` `S` `D` move 1px (`⇧` 10px), `⌘A` whole screen
 
 **Window detection** — while selecting, the window under the mouse gets a blue outline. **Just click to select that window's exact frame**, or drag to choose your own area. When the capture ends, focus returns to the app you were using.
 
@@ -143,7 +144,7 @@ Without a tool selected, dragging outside the area selects a new area (once you 
 
 **Pins** — drag to move · `⌘`+drag to drop a PNG into another app · drag an edge or corner, scroll, or pinch to resize · `⌥`+scroll for opacity · right-click › Click-Through (turn off from the menu bar) · menu bar › Pin a Recent Capture
 Close: hover over the pin and press `Esc` · click the pin, then `Esc`/`⌫` · double-click · right-click › Close (`⌫` is only taken after you click the pin, so it never deletes text in another app). `⌘C` on a clicked pin copies it
-Right-click › **Markup** lets you add or undo boxes, arrows, pen, text, mosaic and numbers after pinning (markup is kept separately, not baked into the image). Copy and save use the image with markup; text extraction uses the original.
+Right-click › **Markup** lets you add or undo boxes, ellipses, arrows, pen, text, mosaic and numbers after pinning (markup is kept separately, not baked into the image). Copy and save use the image with markup; text extraction uses the original.
 Right-click › **Select Text** lets you drag over text on the pin to pick part of it (Live Text, processed on your Mac only). After selecting, `⌘C` copies the text; with nothing selected it copies the image. While it is on, the border is green and dragging doesn't move the pin. Finish: `Esc` or right-click › Finish Text Selection.
 
 **Clipboard history window** (`⇧⌘V`)
@@ -300,7 +301,7 @@ When a log file (`*-log.txt`) passes 1 MB, it is renamed like `organize-log.1.tx
 |---|---|---|---|
 | Core | Working | Module on/off, global shortcuts + **settings screen**, permission guidance, notices, open at login, Settings (features, language, shortcuts, permissions) | — |
 | Window | Working | Halves, ⅓, ⅔, quarters (shortcuts set by you), maximize, center, move between displays, undo, snap by dragging to edges (halves, maximize, quarters) | — |
-| Capture | Working | Area capture, window detection, magnifier and color copy, move/resize the area, editing toolbar (box, arrow, pen, text, mosaic, numbers), pins + re-editable markup, save, pin click-through, `⌘`-drag to export, re-pin the last 10 captures | - |
+| Capture | Working | Area capture, window detection, magnifier and color copy, move/resize the area, editing toolbar (box, ellipse, arrow, pen, text, mosaic, numbers), pins + re-editable markup, save, pin click-through, `⌘`-drag to export, re-pin the last 10 captures | - |
 | OCR | Working | Korean, English, Japanese and Chinese recognition, QR, NFC copy, clipboard image recognition, line-break handling (as shown, paragraphs, single line), small-text boost and symbol cleanup, accuracy benchmark, table recognition (macOS 26+, TSV and Markdown), Shortcuts actions (App Intents), `polymac://` integration (must be allowed), indentation kept, link open button, Live Text on pins, on-device translation (macOS 15+) | - |
 | Clipboard | Working | Text (including long logs), image and file history, compact list + slide-out preview, search, source app, pinning, retention period (default 7 days) and count, password exclusion, per-app exclusion, encrypted storage, formatting (RTF) kept, paste as plain text, source tags, pin images on screen (`⌘↩`) | - |
 | Finder | Working | Cut (shortcut changeable), open Terminal (app selectable), open in editor (app selectable), copy path, right-click menu (Services), send to a chosen folder, pending-cut indicator | - |
@@ -445,7 +446,7 @@ Matches Spectacle's default shortcuts, so moving over feels the same.
 
 1. `⌃⇧1` → the screen dims and **the outline of the window under the mouse is detected automatically**. Click for that window, drag for your own area.
 2. While selecting, the magnifier shows **pixel coordinates and the color**. Press `C` to copy the color code.
-3. After selecting, mark it up from the toolbar below with box, arrow, pen, text, mosaic and number stamps.
+3. After selecting, mark it up from the toolbar below with box, ellipse, arrow, pen, text, mosaic and number stamps.
 4. `Enter` copy to clipboard · `⌘S` save · `F` pin on screen · `T` extract text · `G` extract table · `L` translate · `Esc` turn the tool off, again to cancel
 
 **Pins (pinned captures)**
