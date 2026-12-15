@@ -179,6 +179,10 @@ Copying something else after `⌘X` cancels the cut, and `⌘V` becomes a normal
 
 **Opening PolyMac again** — if PolyMac is already running, opening it from Spotlight, Finder or Launchpad shows Settings, or brings its open windows to the front.
 
+**Appearance (light, dark, custom)** — choose the system setting, Light, Gray, Dark or Custom in Settings › **Appearance**. Custom lets you set the background, sidebar and accent colors yourself, or start from a palette (Cream, Sky, Mint, Lavender, Night). It applies to PolyMac windows only.
+
+**Help search** — while a PolyMac window is in front, click **Help** in the menu bar at the top of the screen and type what you're looking for (such as `dark`, `Caps Lock` or `translate`). Choosing a result opens that tab in Settings.
+
 **Closing PolyMac windows** — the shortcut settings and Uninstaller windows close with `Esc` or `⌘W`. `⌘Q` closes only the PolyMac window if one is open, and quits PolyMac only when no window is open (it does nothing during a capture).
 
 **Settings** — Menu bar PolyMac icon › **Settings…** (`⌘,`). The main tabs:

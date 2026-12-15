@@ -107,6 +107,7 @@ private struct OnboardingView: View {
             .padding(14)
         }
         .frame(minWidth: 560, minHeight: 440)
+        .themedContent()
     }
 
     private var progress: some View {

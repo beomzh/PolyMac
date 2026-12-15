@@ -32,12 +32,17 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private var model: SettingsModel?
 
     enum Tab: String, CaseIterable, Identifiable {
-        case features, language, notifications, window, ocr, clipboard, finder, normalize, organize, keyboard, uninstaller, shortcuts, permissions
+        // 왼쪽 목록에 나오는 순서 (묶음은 group)
+        case features, language, appearance, notifications, permissions
+        case window, ocr
+        case finder, normalize, organize, uninstaller
+        case clipboard, keyboard, shortcuts
         var id: String { rawValue }
         var title: String {
             switch self {
             case .features: return L("기능", "Features")
             case .language: return L("언어", "Language")
+            case .appearance: return L("모양", "Appearance")
             case .notifications: return L("알림", "Notifications")
             case .window: return L("창 분할", "Window Layout")
             case .ocr: return L("텍스트 추출", "Text Recognition")
@@ -55,6 +60,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             switch self {
             case .features: return "square.grid.2x2"
             case .language: return "globe"
+            case .appearance: return "circle.lefthalf.filled"
             case .notifications: return "text.bubble"
             case .window: return "rectangle.split.2x1"
             case .ocr: return "text.viewfinder"
@@ -66,6 +72,14 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             case .uninstaller: return "trash"
             case .shortcuts: return "command"
             case .permissions: return "lock.shield"
+            }
+        }
+        var group: SettingsGroup {
+            switch self {
+            case .features, .language, .appearance, .notifications, .permissions: return .general
+            case .window, .ocr: return .screen
+            case .finder, .normalize, .organize, .uninstaller: return .files
+            case .clipboard, .keyboard, .shortcuts: return .input
             }
         }
     }
@@ -278,16 +292,26 @@ struct SettingsView: View {
     var body: some View {
         // 설정 창의 사이드바는 접지 않는다 — 접기 버튼이 있으면 접었을 때 툴바 오른쪽으로 옮겨 가 헷갈린다
         NavigationSplitView(columnVisibility: .constant(.all)) {
-            List(SettingsWindow.Tab.allCases, selection: Binding(get: { model.tab }, set: { select($0) })) { tab in
-                Label(tab.title, systemImage: tab.symbol).tag(tab)
+            List(selection: Binding(get: { model.tab }, set: { select($0) })) {
+                ForEach(SettingsGroup.allCases) { group in
+                    Section(group.title) {
+                        ForEach(group.tabs) { tab in
+                            Label { Text(tab.title) } icon: { IconTile(symbol: tab.symbol, color: group.color) }
+                                .tag(tab)
+                        }
+                    }
+                }
             }
-            .navigationSplitViewColumnWidth(min: 150, ideal: 170, max: 220)
+            .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 240)
             .toolbar(removing: .sidebarToggle)
+            .themedSidebar()
         } detail: {
             VStack(spacing: 0) {
+                SettingsHeader(tab: model.tab, detail: detail(model.tab))
                 switch model.tab {
                 case .features: FeaturesPane(model: model)
                 case .language: LanguagePane(model: model)
+                case .appearance: AppearancePane()
                 case .notifications: NotificationsPane()
                 case .window: WindowPane()
                 case .ocr: OCRPane()
@@ -308,8 +332,23 @@ struct SettingsView: View {
                         .padding(10)
                 }
             }
+            .themedContent()
         }
         .frame(minWidth: 640, minHeight: 460)
+    }
+
+    /// 제목 아래 한 줄 설명. 기능 탭은 그 기능의 설명을 그대로 쓴다.
+    private func detail(_ tab: SettingsWindow.Tab) -> String {
+        switch tab {
+        case .features: return L("쓰는 기능만 켜 두세요. 끈 기능은 메모리에서 내려가고 단축키도 해제됩니다.",
+                                 "Keep on only what you use. A disabled feature is unloaded from memory and its shortcuts are released.")
+        case .language: return L("PolyMac 화면에 쓰는 언어", "The language PolyMac uses")
+        case .appearance: return L("라이트 모드와 다크 모드", "Light and dark mode")
+        case .notifications: return L("알림 위치·색·크기", "Notification position, colors and size")
+        case .permissions: return L("PolyMac 기능에 필요한 macOS 권한", "macOS permissions PolyMac features need")
+        case .shortcuts: return L("켜진 기능의 단축키 바꾸기·지우기", "Change or remove shortcuts of enabled features")
+        default: return model.descriptors.first { $0.id == tab.rawValue }?.summary ?? ""
+        }
     }
 
     /// List는 화면을 갱신하는 도중에 선택을 알려 온다 — 그 자리에서 모델을 바꾸면 SwiftUI가 경고하므로 갱신이 끝난 뒤에
@@ -325,20 +364,23 @@ private struct FeaturesPane: View {
 
     var body: some View {
         Form {
-            Section {
-                ForEach(model.descriptors, id: \.id) { d in
-                    Toggle(isOn: Binding(get: { model.active.contains(d.id) }, set: { model.setEnabled(d.id, $0) })) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(d.displayName)
-                            Text(d.summary).font(.caption).foregroundStyle(.secondary)
+            ForEach(SettingsGroup.allCases) { group in
+                let features = model.descriptors.filter { SettingsGroup.of(module: $0.id) == group }
+                if !features.isEmpty {
+                    Section(group.title) {
+                        ForEach(features, id: \.id) { d in
+                            Toggle(isOn: Binding(get: { model.active.contains(d.id) }, set: { model.setEnabled(d.id, $0) })) {
+                                HStack(spacing: 10) {
+                                    IconTile(symbol: SettingsGroup.symbol(module: d.id), color: group.color, size: 28)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(d.displayName)
+                                        Text(d.summary).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-            } header: {
-                Text(L("기능 켜기 / 끄기", "Turn features on or off"))
-            } footer: {
-                Text(L("끈 기능은 메모리에서 내려가고 단축키도 해제됩니다.", "A disabled feature is unloaded from memory and its shortcuts are released."))
-                    .font(.caption).foregroundStyle(.secondary)
             }
             Section(L("앱", "App")) {
                 Toggle(L("로그인 시 자동 실행", "Open at login"), isOn: Binding(get: { model.loginItem }, set: { model.setLoginItem($0) }))
