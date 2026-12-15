@@ -2,6 +2,9 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-15 11:15]
+- [Changed] - CHANGELOG.md: record the PR #56 (feat/keyboard-remap) push
+
 [2026-12-15 11:13]
 - [Added] - Sources/KeyboardModule: change one key into another for all keyboards or per keyboard through `UserKeyMapping`; restored when turned off or on quit, reapplied on wake and reconnect (off by default)
 - [Added] - Sources/PolyMacApp/KeyboardPane.swift `KeyboardPane`: Keyboard tab with a clickable MacBook keyboard; keys that aren't in the picture can be typed (F17, Home, 0x6C)
