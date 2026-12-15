@@ -84,7 +84,6 @@ private let app = AppBundleInfo(url: URL(fileURLWithPath: "/Applications/Foo Bar
 }
 
 @Test func orphanRulesSkipInstalledParentsAndLiveServices() throws {
-    L10n.override = .ko // 이유 문구·묶음 이름을 한국어로 확인
     let (root, locations) = try makeFakeLibrary([
         "Preferences": ["com.vendor.App.ShipIt.A63A9676-B16D-5374-BDA1-21A96D85C95E.plist"],
         "LaunchAgents": [],
@@ -101,7 +100,8 @@ private let app = AppBundleInfo(url: URL(fileURLWithPath: "/Applications/Foo Bar
     FileManager.default.createFile(atPath: helper.path, contents: Data())
     (["Label": "com.live.service", "Program": helper.path] as NSDictionary).write(to: agents.appendingPathComponent("com.live.service.plist"), atomically: true)
 
-    let groups = LeftoverScanner.orphans(locations: locations, isInstalled: { $0 == "com.vendor.App" })
+    // 이유 문구를 한국어로 확인
+    let groups = L10n.$override.withValue(.ko) { LeftoverScanner.orphans(locations: locations, isInstalled: { $0 == "com.vendor.App" }) }
     let ids = groups.map(\.bundleID)
     #expect(!ids.contains { $0.hasPrefix("com.vendor.App") }) // 설치된 앱의 업데이터(ShipIt)
     #expect(!ids.contains("com.bank.security"))
@@ -111,7 +111,6 @@ private let app = AppBundleInfo(url: URL(fileURLWithPath: "/Applications/Foo Bar
 }
 
 @Test func namedFoldersJoinDeletedAppAndSharedGroups() throws {
-    L10n.override = .ko // 이유 문구·묶음 이름을 한국어로 확인
     let (root, locations) = try makeFakeLibrary([
         "Preferences": ["com.riotgames.RiotGames.RiotClient.plist"],
         "Application Support": ["Riot Client", "riot-client-ux", "Blizzard Entertainment", "Zoom", "AddressBook"],
@@ -120,8 +119,10 @@ private let app = AppBundleInfo(url: URL(fileURLWithPath: "/Applications/Foo Bar
     ])
     defer { try? FileManager.default.removeItem(at: root) }
 
-    let groups = LeftoverScanner.orphans(locations: locations, isInstalled: { _ in false },
-                                         installedIDs: ["us.zoom.xos"], installedNames: ["zoom.us"])
+    // 묶음 이름을 한국어로 확인
+    let groups = L10n.$override.withValue(.ko) {
+        LeftoverScanner.orphans(locations: locations, isInstalled: { _ in false }, installedIDs: ["us.zoom.xos"], installedNames: ["zoom.us"])
+    }
     func names(_ title: String) -> Set<String> { Set(groups.first { $0.bundleID == title }?.items.map(\.url.lastPathComponent) ?? []) }
 
     // 지운 앱 ID 묶음에 같은 이름 폴더가 붙는다 (유력)

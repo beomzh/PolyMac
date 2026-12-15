@@ -192,7 +192,7 @@ struct OrganizeEditorView: View {
             Divider()
             footer.padding(12)
         }
-        .frame(minWidth: 620, minHeight: 480)
+        .frame(minWidth: 620, minHeight: 420)
     }
 
     // MARK: - 왼쪽: 규칙 목록 + 감시 폴더

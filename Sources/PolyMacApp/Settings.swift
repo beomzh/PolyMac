@@ -334,7 +334,8 @@ struct SettingsView: View {
             }
             .themedContent()
         }
-        .frame(minWidth: 640, minHeight: 460)
+        // 가장 큰 탭(자동 정리: 620×420)이 왼쪽 목록·제목 영역과 함께 들어가는 크기 — 더 작으면 넘친 만큼 위와 왼쪽이 잘린다
+        .frame(minWidth: 870, minHeight: 540)
     }
 
     /// 제목 아래 한 줄 설명. 기능 탭은 그 기능의 설명을 그대로 쓴다.

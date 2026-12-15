@@ -64,7 +64,8 @@ struct SettingsHeader: View {
             IconTile(symbol: tab.symbol, color: tab.group.color, size: 38)
             VStack(alignment: .leading, spacing: 2) {
                 Text(tab.title).font(.title2.weight(.semibold))
-                Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                // 줄 수를 정하지 않으면 최소 크기를 잴 때 한 글자씩 줄바꿈한 높이를 요구해 탭이 창 밖으로 넘친다
+                Text(detail).font(.callout).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer(minLength: 0)
         }
