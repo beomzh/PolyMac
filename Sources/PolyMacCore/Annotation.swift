@@ -48,6 +48,10 @@ public struct Annotation {
     public var text: String?
     /// 글자 도구의 크기 (포인트)
     public var fontSize: CGFloat = AnnotationRenderer.fontSize
+    /// 글자 도구의 글꼴 모음 이름. nil이면 시스템 글꼴
+    public var fontFamily: String?
+    /// 글자 일부의 볼드·취소선·색
+    public var spans: [AnnotationTextSpan] = []
     /// 번호 도구의 숫자 (points[0]이 동그라미 가운데)
     public var number: Int?
 
@@ -122,6 +126,11 @@ private extension NSColor {
     var brightness: CGFloat { usingColorSpace(.sRGB)?.brightnessComponent ?? 0 }
 }
 
+extension NSAttributedString.Key {
+    /// 볼드 표시. 한글은 글꼴이 저절로 바뀌어 .font만 보고는 볼드인지 알 수 없다.
+    static let polymacBold = NSAttributedString.Key("dev.polymac.bold")
+}
+
 public enum AnnotationRenderer {
     /// 글자 크기 (포인트)
     public static let fontSize: CGFloat = 20
@@ -171,7 +180,7 @@ public enum AnnotationRenderer {
             case .mosaic:
                 drawMosaic(a.rect, source: source, in: ctx)
             case .text:
-                drawText(a.text ?? "", at: start, size: a.fontSize, color: a.color, in: ctx)
+                drawText(a, in: ctx)
             case .number:
                 drawNumber(a.number ?? 0, at: start, color: a.color, in: ctx)
             }
@@ -207,45 +216,81 @@ public enum AnnotationRenderer {
         ctx.restoreGState()
     }
 
-    /// 여러 줄 글자. 바탕과 상관없이 보이게 반대색 테두리를 두른다.
-    private static func drawText(_ text: String, at topLeft: CGPoint, size: CGFloat, color: NSColor, in ctx: CGContext) {
-        let attributes = textAttributes(size: size, color: color)
-        let height = lineHeight(size)
-        // 입력 칸(TextKit)과 같은 기준선 — 줄 높이의 남는 부분은 글자 위로 간다
-        let baseline = height + textFont(size).descender
-        for (index, line) in text.components(separatedBy: "\n").enumerated() {
-            let ctLine = CTLineCreateWithAttributedString(NSAttributedString(string: line, attributes: attributes))
-            ctx.textPosition = CGPoint(x: topLeft.x, y: topLeft.y - baseline - height * CGFloat(index))
-            CTLineDraw(ctLine, ctx)
-        }
+    /// 여러 줄 글자. 입력 칸과 같은 TextKit으로 그려, 확정해도 글자와 취소선이 움직이지 않는다.
+    private static func drawText(_ annotation: Annotation, in ctx: CGContext) {
+        let box = textBounds(annotation)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+        attributedText(annotation).draw(with: CGRect(x: box.minX, y: box.minY - 100, width: box.width + 1000, height: box.height + 100),
+                                        options: .usesLineFragmentOrigin)
+        NSGraphicsContext.restoreGraphicsState()
     }
 
-    static func textFont(_ size: CGFloat) -> NSFont {
-        .systemFont(ofSize: size, weight: .semibold)
+    /// 꾸밈까지 넣은 글자. zoom: 입력 칸을 확대해서 보여 줄 때
+    static func attributedText(_ annotation: Annotation, zoom: CGFloat = 1) -> NSAttributedString {
+        let result = NSMutableAttributedString(string: annotation.text ?? "")
+        for run in annotation.textRuns {
+            result.setAttributes(textAttributes(size: annotation.fontSize * zoom, color: run.color ?? annotation.color, family: annotation.fontFamily,
+                                                bold: run.bold, strikethrough: run.strikethrough), range: run.range)
+        }
+        return result
+    }
+
+    /// 보통 글자도 화면 위에서 잘 보이게 조금 굵고, 볼드는 가장 굵게 해 구별한다. 굵은 모양이 없는 글꼴이면 볼드도 같은 글꼴을 돌려준다.
+    static func textFont(_ size: CGFloat, family: String? = nil, bold: Bool = false) -> NSFont {
+        let system = NSFont.systemFont(ofSize: size, weight: bold ? .black : .semibold)
+        guard let family else { return system }
+        let manager = NSFontManager.shared
+        return (bold ? manager.font(withFamily: family, traits: .boldFontMask, weight: 9, size: size) : nil)
+            ?? manager.font(withFamily: family, traits: [], weight: 5, size: size)
+            ?? manager.availableMembers(ofFontFamily: family)?.first.flatMap { $0.first as? String }.flatMap { NSFont(name: $0, size: size) }
+            ?? system
     }
 
     /// 줄 하나의 높이. 입력 칸도 같은 값을 써서 확정해도 글자가 움직이지 않는다.
-    static func lineHeight(_ size: CGFloat) -> CGFloat {
-        let font = textFont(size)
+    static func lineHeight(_ size: CGFloat, family: String? = nil) -> CGFloat {
+        let font = textFont(size, family: family)
         return ceil(font.ascender - font.descender + font.leading + 2)
     }
 
     /// 바탕과 상관없이 보이게 반대색 테두리를 두른 글자 모양
-    static func textAttributes(size: CGFloat, color: NSColor) -> [NSAttributedString.Key: Any] {
+    static func textAttributes(size: CGFloat, color: NSColor, family: String? = nil, bold: Bool = false, strikethrough: Bool = false) -> [NSAttributedString.Key: Any] {
         let style = NSMutableParagraphStyle()
-        let height = lineHeight(size)
+        let height = lineHeight(size, family: family)
         style.minimumLineHeight = height
         style.maximumLineHeight = height
-        return [.font: textFont(size), .foregroundColor: color, .paragraphStyle: style,
-                .strokeColor: color.brightness > 0.6 ? NSColor.black : NSColor.white, .strokeWidth: -3]
+        let font = textFont(size, family: family, bold: bold)
+        var attributes: [NSAttributedString.Key: Any] = [
+            .font: font, .foregroundColor: color, .paragraphStyle: style,
+            // 다른 글꼴은 획이 가늘어 테두리가 글자색을 덮지 않게 얇게
+            .strokeColor: color.brightness > 0.6 ? NSColor.black : NSColor.white, .strokeWidth: family == nil || bold ? -3 : -1.5,
+        ]
+        if bold {
+            attributes[.polymacBold] = true
+            // 굵은 모양이 없는 글꼴이나, 한글 등이 없어 다른 글꼴로 대신 보이는 글꼴은 글자색 테두리로 굵게 보이게
+            if family != nil, !font.fontDescriptor.symbolicTraits.contains(.bold) || !AnnotationFonts.coversLanguage(font) {
+                attributes[.strokeColor] = color
+                attributes[.strokeWidth] = -8
+            }
+        }
+        if strikethrough {
+            attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
+            attributes[.strikethroughColor] = color
+        }
+        return attributes
     }
 
     /// 글자가 차지하는 영역 (표시 좌표)
     public static func textBounds(_ annotation: Annotation) -> CGRect {
-        let lines = (annotation.text ?? "").components(separatedBy: "\n")
-        let attributes = textAttributes(size: annotation.fontSize, color: annotation.color)
-        let width = lines.map { NSAttributedString(string: $0, attributes: attributes).size().width }.max() ?? 0
-        let height = lineHeight(annotation.fontSize) * CGFloat(lines.count)
+        let text = attributedText(annotation), string = text.string as NSString
+        var width: CGFloat = 0, start = 0, lines: CGFloat = 0
+        for line in text.string.components(separatedBy: "\n") {
+            let length = (line as NSString).length
+            width = max(width, text.attributedSubstring(from: NSRange(location: start, length: min(length, string.length - start))).size().width)
+            start += length + 1
+            lines += 1
+        }
+        let height = lineHeight(annotation.fontSize, family: annotation.fontFamily) * lines
         let top = annotation.points[0]
         return CGRect(x: top.x, y: top.y - height, width: ceil(width), height: height)
     }
@@ -306,11 +351,25 @@ public final class AnnotationToolbar: NSView {
     public private(set) var selectedTool: AnnotationTool?
     public private(set) var color: NSColor = AnnotationToolbar.palette[0].color
 
+    /// 글자 줄(글꼴·크기·볼드·취소선)에서 고쳤을 때. 입력 중이거나 고른 글자에 적용했으면 true.
+    public var onTextChange: ((AnnotationTextChange) -> Bool)?
+    /// 글자 줄이 나타나거나 사라져 막대 크기가 바뀌었을 때
+    public var onResize: (() -> Void)?
+    /// 새로 넣을 글자의 모양
+    public private(set) var textStyle: AnnotationTextStyle
+    /// 입력 중이거나 고른 글자의 모양 (없으면 nil)
+    private var targetStyle: AnnotationTextStyle?
+    private let defaults: UserDefaults
+    private var textBar: AnnotationTextBar!
+    private let rows = NSStackView()
+
     private var toolButtons: [AnnotationTool: NSButton] = [:]
     private var swatches: [SwatchButton] = []
 
     /// output: 캡처 직후(텍스트 추출·핀·저장·복사·취소) / false면 핀 편집용(완료만)
-    public init(output: Bool) {
+    public init(output: Bool, defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        textStyle = .load(from: defaults)
         super.init(frame: .zero)
         let background = NSVisualEffectView()
         background.material = .hudWindow
@@ -323,9 +382,17 @@ public final class AnnotationToolbar: NSView {
         let stack = NSStackView()
         stack.orientation = .horizontal
         stack.spacing = 2
-        stack.edgeInsets = NSEdgeInsets(top: 5, left: 8, bottom: 5, right: 8)
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
+        textBar = AnnotationTextBar(button: { [unowned self] in button($0, $1, $2) })
+        textBar.onChange = { [weak self] in self?.changeText($0) }
+        textBar.isHidden = true
+        rows.orientation = .vertical
+        rows.alignment = .leading
+        rows.spacing = 4
+        rows.edgeInsets = NSEdgeInsets(top: 5, left: 8, bottom: 5, right: 8)
+        rows.translatesAutoresizingMaskIntoConstraints = false
+        rows.addArrangedSubview(stack)
+        rows.addArrangedSubview(textBar)
+        addSubview(rows)
 
         for tool in AnnotationTool.allCases {
             let b = button(tool.symbol, tool.title, #selector(toolTapped(_:)))
@@ -374,10 +441,10 @@ public final class AnnotationToolbar: NSView {
             background.trailingAnchor.constraint(equalTo: trailingAnchor),
             background.topAnchor.constraint(equalTo: topAnchor),
             background.bottomAnchor.constraint(equalTo: bottomAnchor),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            stack.topAnchor.constraint(equalTo: topAnchor),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            rows.leadingAnchor.constraint(equalTo: leadingAnchor),
+            rows.trailingAnchor.constraint(equalTo: trailingAnchor),
+            rows.topAnchor.constraint(equalTo: topAnchor),
+            rows.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
         setFrameSize(fittingSize)
     }
@@ -387,6 +454,54 @@ public final class AnnotationToolbar: NSView {
     public func select(_ tool: AnnotationTool?) {
         selectedTool = tool
         for (t, b) in toolButtons { b.state = t == tool ? .on : .off }
+        updateTextBar()
+    }
+
+    /// 입력 중이거나 고른 글자가 바뀔 때마다 부른다
+    public func showText(_ style: AnnotationTextStyle?) {
+        targetStyle = style
+        updateTextBar()
+    }
+
+    /// 글자 줄은 글자를 다룰 때만 보인다
+    private func updateTextBar() {
+        textBar.show(targetStyle ?? textStyle)
+        let hidden = targetStyle == nil && selectedTool != .text
+        guard textBar.isHidden != hidden else { return }
+        textBar.isHidden = hidden
+        setFrameSize(fittingSize)
+        onResize?()
+    }
+
+    private func changeText(_ change: AnnotationTextChange) {
+        let applied = onTextChange?(change) == true
+        switch change {
+        case .bold: if !applied { textStyle.bold.toggle() }
+        case .strikethrough: if !applied { textStyle.strikethrough.toggle() }
+        // 글꼴·크기는 다음 글자와 다음 캡처에도 쓴다
+        case .size(let size):
+            textStyle.size = AnnotationTextStyle.clamped(size)
+            textStyle.save(to: defaults)
+        case .family(let family):
+            textStyle.family = family
+            textStyle.save(to: defaults)
+        }
+        updateTextBar()
+    }
+
+    /// ⌘B 볼드, ⌘⇧X 취소선, ⌘+ ⌘− 크기. 글자 줄이 보일 때만 처리하고 true.
+    public func handleTextKey(_ event: NSEvent) -> Bool {
+        guard !textBar.isHidden else { return false }
+        let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        let size = (targetStyle ?? textStyle).size
+        switch (event.latinKey, flags) {
+        case ("b", .command): changeText(.bold)
+        case ("x", [.command, .shift]): changeText(.strikethrough)
+        case ("=", .command), ("+", .command), ("=", [.command, .shift]), ("+", [.command, .shift]): changeText(.size(size + 2))
+        case ("-", .command): changeText(.size(size - 2))
+        default: return false
+        }
+        return true
     }
 
     private func button(_ symbol: String, _ tip: String, _ action: Selector) -> NSButton {

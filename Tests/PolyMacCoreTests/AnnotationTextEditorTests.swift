@@ -102,10 +102,10 @@ private final class Host {
     window.backgroundColor = .black
     window.contentView = view
     let top = NSPoint(x: 40, y: 80)
-    let input = AnnotationTextInput(in: view, at: top, text: "Hg글", color: .white, fontSize: 20, zoom: 1) { _, _ in }
-    let box = try #require(textInk(view) { field in field.layer?.borderWidth = 0 })
     var mark = Annotation(tool: .text, start: top, color: .white)
     mark.text = "Hg글"
+    let input = AnnotationTextInput(in: view, at: top, mark: mark, zoom: 1) { _ in }
+    let box = try #require(textInk(view) { field in field.layer?.borderWidth = 0 })
     let context = try #require(CGContext(data: nil, width: 300, height: 120, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
     context.setFillColor(NSColor.black.cgColor)
     context.fill(CGRect(x: 0, y: 0, width: 300, height: 120))

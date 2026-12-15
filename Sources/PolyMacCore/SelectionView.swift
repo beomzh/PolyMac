@@ -38,6 +38,7 @@ final class SelectionView: NSView {
     private let image: CGImage
     private let scale: CGFloat
     private let editing: Bool
+    private let defaults: UserDefaults
     /// 앞에 있는 창부터 (이 화면 기준 좌표)
     private let windowRects: [NSRect]
 
@@ -62,7 +63,8 @@ final class SelectionView: NSView {
     var onActivity: (() -> Void)?
     var onSelectionStarted: (() -> Void)?
 
-    init(frame: NSRect, image: CGImage, scale: CGFloat, editing: Bool, windowRects: [NSRect]) {
+    init(frame: NSRect, image: CGImage, scale: CGFloat, editing: Bool, windowRects: [NSRect], defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         self.image = image
         self.scale = scale
         self.editing = editing
@@ -464,7 +466,8 @@ final class SelectionView: NSView {
         updateHover()
         updateCursor(at: p)
         if isSelected, editing {
-            textEditor.updateHover(at: toolbar?.selectedTool == .text && selection.contains(p) ? local(p) : nil, color: toolbar?.color ?? .systemRed)
+            textEditor.updateHover(at: toolbar?.selectedTool == .text && selection.contains(p) ? local(p) : nil, color: toolbar?.color ?? .systemRed,
+                                   style: toolbar?.textStyle ?? AnnotationTextStyle())
         }
         refresh()
     }
@@ -501,7 +504,7 @@ final class SelectionView: NSView {
             if let tool {
                 guard selection.contains(p) else { return }
                 if tool == .text {
-                    textEditor.beginText(at: local(p), color: toolbar?.color ?? .systemRed)
+                    textEditor.beginText(at: local(p), color: toolbar?.color ?? .systemRed, style: toolbar?.textStyle ?? AnnotationTextStyle())
                     return
                 }
                 textEditor.select(nil)
@@ -516,7 +519,7 @@ final class SelectionView: NSView {
             }
             // 도구를 고르지 않아도 영역 안을 두 번 누르면 글자를 넣는다
             if event.clickCount == 2, selection.contains(p) {
-                textEditor.beginText(at: local(p), color: toolbar?.color ?? .systemRed)
+                textEditor.beginText(at: local(p), color: toolbar?.color ?? .systemRed, style: toolbar?.textStyle ?? AnnotationTextStyle())
                 return
             }
             if selection.contains(p) {
@@ -644,6 +647,7 @@ final class SelectionView: NSView {
         }
         if !cmd, key == "c" { copyColor(); return }
         guard isSelected else { return }
+        if cmd, toolbar?.handleTextKey(event) == true { return }
 
         let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
         switch Int(event.keyCode) {
@@ -712,7 +716,7 @@ final class SelectionView: NSView {
     // MARK: - 도구 막대
 
     private func showToolbar() {
-        let bar = AnnotationToolbar(output: true)
+        let bar = AnnotationToolbar(output: true, defaults: defaults)
         bar.onAction = { [weak self] action in
             guard let self else { return }
             self.onActivity?()
@@ -733,7 +737,15 @@ final class SelectionView: NSView {
             self.onActivity?()
             return self.textEditor.recolor(color)
         }
+        bar.onTextChange = { [weak self] change in
+            guard let self else { return false }
+            self.onActivity?()
+            return self.textEditor.applyText(change)
+        }
+        bar.onResize = { [weak self] in self?.placeToolbar() }
         textEditor.onColorKey = { [weak bar] in bar?.selectColor($0) }
+        textEditor.onTextKey = { [weak bar] in bar?.handleTextKey($0) ?? false }
+        textEditor.onTextTarget = { [weak bar] in bar?.showText($0) }
         addSubview(bar)
         toolbar = bar
         placeToolbar()

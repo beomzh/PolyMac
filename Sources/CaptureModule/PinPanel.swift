@@ -171,6 +171,12 @@ final class PinPanel: NSPanel {
                 break
             }
         }
+        bar.onTextChange = { [weak self] change in (self?.contentView as? PinCanvasView)?.applyText(change) ?? false }
+        bar.onResize = { [weak self, weak bar] in
+            guard let self, let bar else { return }
+            self.editBar?.setContentSize(bar.frame.size)
+            self.placeEditBar()
+        }
         bar.onColor = { [weak self] color in (self?.contentView as? PinCanvasView)?.recolor(color) ?? false }
         let panel = NSPanel(contentRect: NSRect(origin: .zero, size: bar.frame.size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.backgroundColor = .clear
@@ -370,6 +376,8 @@ private final class PinCanvasView: NSView, NSDraggingSource {
         self.image = image
         super.init(frame: frame)
         textEditor.onColorKey = { [weak self] in self?.pin?.markupBar?.selectColor($0) }
+        textEditor.onTextKey = { [weak self] in self?.pin?.markupBar?.handleTextKey($0) ?? false }
+        textEditor.onTextTarget = { [weak self] in self?.pin?.markupBar?.showText($0) }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -388,6 +396,8 @@ private final class PinCanvasView: NSView, NSDraggingSource {
 
     /// 입력 중인 글자나 고른 표시의 색 바꾸기
     func recolor(_ color: NSColor) -> Bool { textEditor.recolor(color) }
+
+    func applyText(_ change: AnnotationTextChange) -> Bool { textEditor.applyText(change) }
 
     func finishTextEditing() {
         textEditor.commitInput()
@@ -420,7 +430,7 @@ private final class PinCanvasView: NSView, NSDraggingSource {
         if let pin, pin.isEditingMarkup {
             let tool = pin.markupBar?.selectedTool
             let point = basePoint(event)
-            textEditor.updateHover(at: tool == .text ? point : nil, color: pin.markupBar?.color ?? .systemRed)
+            textEditor.updateHover(at: tool == .text ? point : nil, color: pin.markupBar?.color ?? .systemRed, style: pin.markupBar?.textStyle ?? AnnotationTextStyle())
             if let cursor = AnnotationTool.editsMarks(tool) ? textEditor.cursor(at: point, tool: tool) : nil {
                 cursor.set()
             } else {
@@ -466,7 +476,9 @@ private final class PinCanvasView: NSView, NSDraggingSource {
             else if pin?.isSelectingText == true, event.keyCode == 53 { pin?.endTextSelection() }
             else { pin?.closePin() }
         default:
-            if event.modifierFlags.contains(.command), event.latinKey == "c" {
+            if event.modifierFlags.contains(.command), pin?.markupBar?.handleTextKey(event) == true {
+                return
+            } else if event.modifierFlags.contains(.command), event.latinKey == "c" {
                 pin?.copyFromKeyboard()
             } else {
                 super.keyDown(with: event)
@@ -493,7 +505,7 @@ private final class PinCanvasView: NSView, NSDraggingSource {
                 }
             }
             if tool == .text || (tool == nil && event.clickCount == 2) {
-                textEditor.beginText(at: basePoint(event), color: color)
+                textEditor.beginText(at: basePoint(event), color: color, style: pin.markupBar?.textStyle ?? AnnotationTextStyle())
                 return
             }
         }

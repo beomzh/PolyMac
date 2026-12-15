@@ -6,8 +6,8 @@ extension Annotation {
     static let textSizes: ClosedRange<CGFloat> = 10...160
 
     /// 누른 점을 첫 줄의 세로 가운데로 — I자 커서가 가리키는 자리에 글자가 놓인다. 돌려주는 값은 첫 줄의 왼쪽 위.
-    public static func textOrigin(click: CGPoint, fontSize: CGFloat) -> CGPoint {
-        CGPoint(x: click.x, y: click.y + AnnotationRenderer.lineHeight(fontSize) / 2)
+    public static func textOrigin(click: CGPoint, fontSize: CGFloat, family: String? = nil) -> CGPoint {
+        CGPoint(x: click.x, y: click.y + AnnotationRenderer.lineHeight(fontSize, family: family) / 2)
     }
 
     public mutating func offset(dx: CGFloat, dy: CGFloat) {
@@ -88,14 +88,24 @@ public final class AnnotationTextEditor {
     private let toView: (CGPoint) -> NSPoint
     private let zoom: () -> CGFloat
 
-    public private(set) var selected: Int?
+    public private(set) var selected: Int? { didSet { onTextTarget?(textTarget) } }
     private var grab: Grab?
     private var moved = false
     private var history: [[Annotation]] = []
     private var input: AnnotationTextInput?
-    private var hover: (point: CGPoint, color: NSColor)?
+    private var hover: (point: CGPoint, color: NSColor, style: AnnotationTextStyle)?
     /// 글자 입력 중 ⌘1~8 (0부터) — 숫자만 누르면 글자로 들어가므로 ⌘와 함께
     public var onColorKey: ((Int) -> Void)?
+    /// 글자 입력 중 꾸밈 단축키 (⌘B 등). 처리했으면 true
+    public var onTextKey: ((NSEvent) -> Bool)?
+    /// 입력 중이거나 고른 글자의 모양이 바뀔 때마다 (없으면 nil)
+    public var onTextTarget: ((AnnotationTextStyle?) -> Void)?
+
+    private var textTarget: AnnotationTextStyle? {
+        if let input, input.isActive { return input.style }
+        guard let a = selectedAnnotation, a.tool == .text else { return nil }
+        return a.textStyle
+    }
 
     /// toView: 표시 좌표 → view 좌표, zoom: 화면에 보이는 배율
     public init(view: NSView, get: @escaping () -> [Annotation], set: @escaping ([Annotation]) -> Void,
@@ -126,11 +136,27 @@ public final class AnnotationTextEditor {
             return true
         }
         guard let selected, let a = selectedAnnotation, a.tool != .mosaic else { return false }
-        guard a.color != color else { return true }
+        guard a.color != color || !a.spans.isEmpty else { return true }
         willChange()
         var annotations = get()
-        annotations[selected].color = color
+        annotations[selected].recolor(color)
         set(annotations)
+        view?.needsDisplay = true
+        return true
+    }
+
+    /// 글꼴·크기는 글자 전체에, 볼드·취소선은 입력 중이면 고른 글자(없으면 이어서 쓰는 글자)에 적용하고 true.
+    public func applyText(_ change: AnnotationTextChange) -> Bool {
+        if let input, input.isActive {
+            input.apply(change)
+            return true
+        }
+        guard let selected, selectedAnnotation?.tool == .text else { return false }
+        willChange()
+        var annotations = get()
+        annotations[selected].apply(change)
+        set(annotations)
+        onTextTarget?(textTarget)
         view?.needsDisplay = true
         return true
     }
@@ -272,8 +298,8 @@ public final class AnnotationTextEditor {
     }
 
     /// 글자 도구로 눌렀을 때 글자가 놓일 자리를 흐리게 보여 준다. nil이면 지운다.
-    public func updateHover(at point: CGPoint?, color: NSColor) {
-        let next = point.flatMap { Self.hitText(get(), at: $0) == nil ? (point: $0, color: color) : nil }
+    public func updateHover(at point: CGPoint?, color: NSColor, style: AnnotationTextStyle = AnnotationTextStyle()) {
+        let next = point.flatMap { Self.hitText(get(), at: $0) == nil ? (point: $0, color: color, style: style) : nil }
         guard next != nil || hover != nil else { return }
         hover = next
         view?.needsDisplay = true
@@ -326,6 +352,7 @@ public final class AnnotationTextEditor {
         }
         moved = true
         set(annotations)
+        if case .resize = grab { onTextTarget?(textTarget) } // 크기 표시
         view?.needsDisplay = true
     }
 
@@ -359,14 +386,17 @@ public final class AnnotationTextEditor {
 
     // MARK: - 입력
 
+    private static func newText(at click: CGPoint, color: NSColor, style: AnnotationTextStyle) -> Annotation {
+        var a = Annotation(tool: .text, start: Annotation.textOrigin(click: click, fontSize: style.size, family: style.family), color: color)
+        a.fontSize = style.size
+        a.fontFamily = style.family
+        return a
+    }
+
     /// click 자리에 새 글자. 확정하면 골라 둔 상태가 되어 바로 옮기거나 크기를 바꿀 수 있다.
-    public func beginText(at click: CGPoint, color: NSColor) {
-        let top = Annotation.textOrigin(click: click, fontSize: AnnotationRenderer.fontSize)
-        openInput(at: top, text: "", color: color, fontSize: AnnotationRenderer.fontSize) { [weak self] text, color in
-            guard let self else { return }
-            var a = Annotation(tool: .text, start: top, color: color)
-            a.text = text
-            guard a.isMeaningful else { return }
+    public func beginText(at click: CGPoint, color: NSColor, style: AnnotationTextStyle = AnnotationTextStyle()) {
+        openInput(Self.newText(at: click, color: color, style: style), typing: style) { [weak self] a in
+            guard let self, a.isMeaningful else { return }
             self.willChange()
             self.set(self.get() + [a])
             self.selected = self.get().count - 1
@@ -382,17 +412,14 @@ public final class AnnotationTextEditor {
         annotations.remove(at: index)
         set(annotations)
         selected = nil
-        openInput(at: original.points[0], text: original.text ?? "", color: original.color, fontSize: original.fontSize) { [weak self] text, color in
+        openInput(original) { [weak self] edited in
             guard let self else { return }
-            guard text != original.text || color != original.color else {
+            guard !edited.sameText(as: original) else {
                 self.set(before)
                 self.selected = index
                 return
             }
             self.history.append(before)
-            var edited = original
-            edited.text = text
-            edited.color = color
             guard edited.isMeaningful else { return }
             var current = self.get()
             current.insert(edited, at: min(index, current.count))
@@ -401,16 +428,25 @@ public final class AnnotationTextEditor {
         }
     }
 
-    private func openInput(at top: CGPoint, text: String, color: NSColor, fontSize: CGFloat, onCommit: @escaping (String, NSColor) -> Void) {
+    /// typing: 빈 칸에서 처음 쓰는 글자의 볼드·취소선
+    private func openInput(_ mark: Annotation, typing: AnnotationTextStyle? = nil, onCommit: @escaping (Annotation) -> Void) {
         guard let view else { return }
-        input = AnnotationTextInput(in: view, at: toView(top), text: text, color: color, fontSize: fontSize, zoom: zoom()) { [weak self] result, color in
+        let input = AnnotationTextInput(in: view, at: toView(mark.points[0]), mark: mark, zoom: zoom(), typing: typing) { [weak self] result in
             guard let self else { return }
-            onCommit(result, color)
             self.input = nil
+            onCommit(result)
+            self.onTextTarget?(self.textTarget)
             self.view?.window?.makeFirstResponder(self.view)
             self.view?.needsDisplay = true
         }
-        input?.onColorKey = { [weak self] in self?.onColorKey?($0) }
+        input.onColorKey = { [weak self] in self?.onColorKey?($0) }
+        input.onTextKey = { [weak self] in self?.onTextKey?($0) ?? false }
+        input.onStyle = { [weak self] in
+            guard let self else { return }
+            self.onTextTarget?(self.textTarget)
+        }
+        self.input = input
+        onTextTarget?(textTarget)
     }
 
     // MARK: - 그리기
@@ -418,7 +454,7 @@ public final class AnnotationTextEditor {
     /// 표시 좌표 그대로인 ctx에 고른 표시의 테두리와 손잡이, 놓일 자리 미리 보기를 그린다
     public func draw(in ctx: CGContext) {
         if let hover {
-            var ghost = Annotation(tool: .text, start: Annotation.textOrigin(click: hover.point, fontSize: AnnotationRenderer.fontSize), color: hover.color.withAlphaComponent(0.55))
+            var ghost = Self.newText(at: hover.point, color: hover.color.withAlphaComponent(0.55), style: hover.style)
             ghost.text = L("글자", "Text")
             AnnotationRenderer.draw([ghost], in: ctx)
         }
@@ -448,47 +484,49 @@ public final class AnnotationTextEditor {
     }
 }
 
-/// ⌘1~8을 색 고르기로 넘기는 입력 칸
-private final class ColorKeyTextView: NSTextView {
+/// 색·꾸밈 단축키를 도구 막대로 넘기는 입력 칸. 붙여넣는 글은 꾸밈 없이 글자만 받는다.
+private final class StyledInputTextView: NSTextView {
     var onColorKey: ((Int) -> Void)?
+    var onTextKey: ((NSEvent) -> Bool)?
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if window?.firstResponder === self,
-           event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
+        guard window?.firstResponder === self else { return super.performKeyEquivalent(with: event) }
+        if event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
            let key = event.latinKey, let n = Int(key), (1...AnnotationToolbar.palette.count).contains(n) {
             onColorKey?(n - 1)
             return true
         }
-        return super.performKeyEquivalent(with: event)
+        return onTextKey?(event) == true || super.performKeyEquivalent(with: event)
     }
+
+    override func paste(_ sender: Any?) { pasteAsPlainText(sender) }
 }
 
-/// 글자 도구의 입력 칸 — 놓일 자리에 마지막 모양 그대로 보여 준다. ↩ 확정, ⇧↩ 줄바꿈, Esc 취소, 다른 곳을 누르면 확정
+/// 글자 도구의 입력 칸 — 놓일 자리에 마지막 모양 그대로 보여 준다. ↩ 확정, ⇧↩ 줄바꿈, Esc 취소, 다른 곳을 누르면 확정.
+/// 볼드·취소선·색은 고른 글자에만, 고른 글자가 없으면 볼드·취소선은 이어서 쓰는 글자에, 색은 전체에 적용한다.
 @MainActor
 final class AnnotationTextInput: NSObject, NSTextViewDelegate {
-    private let textView: ColorKeyTextView
+    private let textView: StyledInputTextView
     private let hint: NSTextField
-    private let initial: String
+    private let original: Annotation
+    /// 글꼴·크기·바탕색. 글자와 꾸밈은 textView에 있다 (current)
+    private var base: Annotation
     private let zoom: CGFloat
-    private let initialColor: NSColor
-    private let size: CGFloat
-    private(set) var color: NSColor
-    private var onCommit: ((String, NSColor) -> Void)?
+    private var onCommit: ((Annotation) -> Void)?
     private var finished = false
     private let top: NSPoint
+    /// 꾸밈이 바뀌었거나 커서가 움직였을 때
+    var onStyle: (() -> Void)?
 
     /// point: view 좌표의 첫 줄 왼쪽 위, zoom: 화면에 보이는 배율(핀 확대 등)
-    init(in view: NSView, at point: NSPoint, text: String, color: NSColor, fontSize: CGFloat, zoom: CGFloat, onCommit: @escaping (String, NSColor) -> Void) {
-        initial = text
-        initialColor = color
-        self.color = color
+    init(in view: NSView, at point: NSPoint, mark: Annotation, zoom: CGFloat, typing: AnnotationTextStyle? = nil, onCommit: @escaping (Annotation) -> Void) {
+        original = mark
+        base = mark
         self.zoom = zoom
         top = point
         self.onCommit = onCommit
-        let size = fontSize * zoom
-        self.size = size
-        textView = ColorKeyTextView(frame: NSRect(x: point.x, y: point.y - AnnotationRenderer.lineHeight(size), width: 40, height: AnnotationRenderer.lineHeight(size)))
-        hint = NSTextField(labelWithString: L("↩ 확정 · ⇧↩ 줄바꿈 · ⌘1~8 색 · Esc 취소", "↩ done · ⇧↩ new line · ⌘1–8 color · Esc cancel"))
+        textView = StyledInputTextView(frame: NSRect(x: point.x, y: point.y - 24, width: 40, height: 24))
+        hint = NSTextField(labelWithString: L("↩ 확정 · ⇧↩ 줄바꿈 · ⌘B 볼드 · ⌘⇧X 취소선 · ⌘1~8 색 · Esc 취소", "↩ done · ⇧↩ new line · ⌘B bold · ⌘⇧X strikethrough · ⌘1–8 color · Esc cancel"))
         super.init()
         textView.drawsBackground = false
         textView.textContainerInset = .zero
@@ -497,13 +535,14 @@ final class AnnotationTextInput: NSObject, NSTextViewDelegate {
         textView.textContainer?.containerSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         textView.isHorizontallyResizable = true
         textView.isVerticallyResizable = true
-        textView.isRichText = false
+        textView.isRichText = true // 일부만 꾸밀 수 있게
+        textView.importsGraphics = false
+        textView.usesFontPanel = false
         textView.allowsUndo = true
-        textView.insertionPointColor = color
-        let attributes = AnnotationRenderer.textAttributes(size: size, color: color)
-        textView.typingAttributes = attributes
-        textView.string = text
-        textView.textStorage?.setAttributes(attributes, range: NSRange(location: 0, length: textView.textStorage?.length ?? 0))
+        textView.insertionPointColor = mark.color
+        textView.textStorage?.setAttributedString(AnnotationRenderer.attributedText(mark, zoom: zoom))
+        let first = mark.textRuns.first
+        textView.typingAttributes = attributes(bold: typing?.bold ?? first?.bold ?? false, strikethrough: typing?.strikethrough ?? first?.strikethrough ?? false, color: mark.color)
         textView.delegate = self
         textView.wantsLayer = true
         textView.layer?.borderWidth = 1
@@ -516,7 +555,7 @@ final class AnnotationTextInput: NSObject, NSTextViewDelegate {
         view.addSubview(hint)
         layout()
         view.window?.makeFirstResponder(textView)
-        textView.selectAll(nil)
+        if !textView.string.isEmpty { textView.selectAll(nil) }
     }
 
     var isActive: Bool { !finished }
@@ -526,34 +565,119 @@ final class AnnotationTextInput: NSObject, NSTextViewDelegate {
         set { textView.onColorKey = newValue }
     }
 
-    /// 입력하던 글자까지 모두 새 색으로
+    var onTextKey: ((NSEvent) -> Bool)? {
+        get { textView.onTextKey }
+        set { textView.onTextKey = newValue }
+    }
+
+    private func attributes(bold: Bool, strikethrough: Bool, color: NSColor) -> [NSAttributedString.Key: Any] {
+        AnnotationRenderer.textAttributes(size: base.fontSize * zoom, color: color, family: base.fontFamily, bold: bold, strikethrough: strikethrough)
+    }
+
+    private static func look(_ attributes: [NSAttributedString.Key: Any]) -> (bold: Bool, strikethrough: Bool, color: NSColor?) {
+        (attributes[.polymacBold] as? Bool == true, (attributes[.strikethroughStyle] as? Int ?? 0) != 0, attributes[.foregroundColor] as? NSColor)
+    }
+
+    /// 지금 칸에 있는 글자와 꾸밈
+    private var current: Annotation {
+        var mark = base
+        mark.text = textView.string
+        mark.spans = []
+        guard let storage = textView.textStorage else { return mark }
+        var runs: [AnnotationTextSpan] = []
+        storage.enumerateAttributes(in: NSRange(location: 0, length: storage.length)) { attributes, range, _ in
+            let look = Self.look(attributes)
+            runs.append(AnnotationTextSpan(range: range, bold: look.bold, strikethrough: look.strikethrough, color: look.color == base.color ? nil : look.color))
+        }
+        mark.textRuns = runs
+        return mark
+    }
+
+    private var selection: NSRange { textView.selectedRange() }
+
+    /// 고른 글자(없으면 이어서 쓸 글자)의 모양
+    var style: AnnotationTextStyle {
+        var style = AnnotationTextStyle()
+        style.family = base.fontFamily
+        style.size = base.fontSize
+        if selection.length > 0 {
+            let runs = current.textRuns.filter { NSIntersectionRange($0.range, selection).length > 0 }
+            style.bold = runs.allSatisfy(\.bold)
+            style.strikethrough = runs.allSatisfy(\.strikethrough)
+        } else {
+            let look = Self.look(textView.typingAttributes)
+            style.bold = look.bold
+            style.strikethrough = look.strikethrough
+        }
+        return style
+    }
+
+    /// 바뀐 꾸밈을 칸에 그대로 옮긴다. 글자와 고른 범위는 그대로 둔다.
+    private func show(_ mark: Annotation, typing: (bold: Bool, strikethrough: Bool, color: NSColor)) {
+        guard let storage = textView.textStorage else { return }
+        base.fontSize = mark.fontSize
+        base.fontFamily = mark.fontFamily
+        base.color = mark.color
+        let styled = AnnotationRenderer.attributedText(mark, zoom: zoom)
+        storage.beginEditing()
+        styled.enumerateAttributes(in: NSRange(location: 0, length: styled.length)) { attributes, range, _ in
+            storage.setAttributes(attributes, range: range)
+        }
+        storage.endEditing()
+        textView.typingAttributes = attributes(bold: typing.bold, strikethrough: typing.strikethrough, color: typing.color)
+        textView.insertionPointColor = mark.color
+        layout()
+        textView.needsDisplay = true
+        onStyle?()
+    }
+
+    /// 고른 글자가 일부면 그 글자만, 아니면 전체의 색
     func setColor(_ new: NSColor) {
         guard !finished else { return }
-        color = new
-        let attributes = AnnotationRenderer.textAttributes(size: size, color: new)
-        textView.insertionPointColor = new
-        textView.textStorage?.addAttributes(attributes, range: NSRange(location: 0, length: textView.textStorage?.length ?? 0))
-        textView.typingAttributes = attributes
-        textView.needsDisplay = true
+        var mark = current
+        let look = Self.look(textView.typingAttributes), range = selection
+        if range.length > 0, range.length < (textView.string as NSString).length {
+            let baseColor = mark.color
+            mark.updateRuns(in: range) { $0.color = new == baseColor ? nil : new }
+            show(mark, typing: (look.bold, look.strikethrough, new))
+        } else {
+            if range.length > 0 { mark.updateRuns(in: range) { $0.color = nil } }
+            mark.recolor(new)
+            show(mark, typing: (look.bold, look.strikethrough, new))
+        }
+    }
+
+    func apply(_ change: AnnotationTextChange) {
+        guard !finished else { return }
+        var mark = current
+        let now = style, look = Self.look(textView.typingAttributes)
+        var typing = (bold: look.bold, strikethrough: look.strikethrough, color: look.color ?? mark.color)
+        switch change {
+        case .bold:
+            if selection.length > 0 { mark.updateRuns(in: selection) { $0.bold = !now.bold } }
+            typing.bold = !now.bold
+        case .strikethrough:
+            if selection.length > 0 { mark.updateRuns(in: selection) { $0.strikethrough = !now.strikethrough } }
+            typing.strikethrough = !now.strikethrough
+        case .size, .family:
+            mark.apply(change)
+        }
+        show(mark, typing: typing)
     }
 
     /// 입력 중인 내용을 확정하고 칸을 닫는다
-    func commit() {
+    func commit() { close(with: current) }
+
+    private func cancel() { close(with: original) }
+
+    private func close(with result: Annotation) {
         guard !finished else { return }
         finished = true
-        let text = textView.string
         textView.removeFromSuperview()
         hint.removeFromSuperview()
         let callback = onCommit
         onCommit = nil
-        callback?(text, color)
-    }
-
-    private func cancel() {
-        guard !finished else { return }
-        textView.string = initial
-        color = initialColor
-        commit()
+        callback?(result)
     }
 
     func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -577,12 +701,16 @@ final class AnnotationTextInput: NSObject, NSTextViewDelegate {
         layout()
     }
 
+    func textViewDidChangeSelection(_ notification: Notification) {
+        if !finished { onStyle?() }
+    }
+
     /// 글자 수에 맞춰 칸을 키운다. 첫 줄 왼쪽 위는 그대로.
     private func layout() {
         guard let manager = textView.layoutManager, let container = textView.textContainer else { return }
         manager.ensureLayout(for: container)
         let used = manager.usedRect(for: container)
-        let line = textView.typingAttributes[.paragraphStyle].flatMap { ($0 as? NSParagraphStyle)?.minimumLineHeight } ?? 24
+        let line = AnnotationRenderer.lineHeight(base.fontSize * zoom, family: base.fontFamily)
         let size = NSSize(width: max(ceil(used.width) + 4, 40), height: max(ceil(used.height), line))
         textView.frame = NSRect(x: top.x, y: top.y - size.height, width: size.width, height: size.height)
         hint.sizeToFit()

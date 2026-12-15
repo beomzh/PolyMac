@@ -1,4 +1,5 @@
 import AppKit
+import PolyMacL10n
 import Testing
 @testable import PolyMacCore
 
@@ -10,15 +11,19 @@ private final class Capture {
     var finished = false
     var outcome: SelectionView.Outcome?
 
-    init() throws {
+    /// 실제 설정을 건드리지 않게 따로 쓰는 저장소
+    let defaults: UserDefaults
+
+    init(defaults: UserDefaults? = nil) throws {
         _ = NSApplication.shared
+        self.defaults = try defaults ?? #require(UserDefaults(suiteName: "polymac-test-\(UUID().uuidString)"))
         let ctx = try #require(CGContext(data: nil, width: 1200, height: 800, bitsPerComponent: 8, bytesPerRow: 0,
                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         ctx.setFillColor(NSColor.lightGray.cgColor)
         ctx.fill(CGRect(x: 0, y: 0, width: 1200, height: 800))
         let image = try #require(ctx.makeImage())
         let frame = NSRect(x: 0, y: 0, width: 1200, height: 800)
-        view = SelectionView(frame: frame, image: image, scale: 1, editing: true, windowRects: [])
+        view = SelectionView(frame: frame, image: image, scale: 1, editing: true, windowRects: [], defaults: self.defaults)
         window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = view
@@ -127,4 +132,100 @@ func escapeTurnsOffToolBeforeClosing(key: String, code: UInt16, tool: Annotation
     let marks = capture.finish()
     #expect(marks.map(\.text) == ["메모장"])
     #expect(marks.map(\.color) == [.systemGreen])
+}
+
+@MainActor private extension Capture {
+    /// 글자 도구로 text를 입력하는 중인 상태
+    func type(_ text: String) throws -> NSTextView {
+        key("e", 14)
+        click(NSPoint(x: 400, y: 400))
+        let input = try #require(self.input)
+        input.insertText(text, replacementRange: NSRange(location: 0, length: 0))
+        return input
+    }
+}
+
+@MainActor @Test func stylesApplyOnlyToSelectedText() throws {
+    let capture = try Capture()
+    let input = try capture.type("보통 굵게 취소 파랑")
+    input.setSelectedRange(NSRange(location: 3, length: 2))
+    #expect(input.performKeyEquivalent(with: capture.event("b", 11, .command)))
+    #expect(input.selectedRange() == NSRange(location: 3, length: 2)) // 이어서 다른 꾸밈도 줄 수 있게
+    input.setSelectedRange(NSRange(location: 6, length: 2))
+    #expect(input.performKeyEquivalent(with: capture.event("x", 7, [.command, .shift])))
+    input.setSelectedRange(NSRange(location: 9, length: 2))
+    capture.toolbar.selectColor(4)
+    let mark = try #require(capture.finish().first)
+    #expect(mark.text == "보통 굵게 취소 파랑")
+    #expect(mark.color == .systemRed)
+    #expect(mark.spans == [
+        AnnotationTextSpan(range: NSRange(location: 3, length: 2), bold: true),
+        AnnotationTextSpan(range: NSRange(location: 6, length: 2), strikethrough: true),
+        AnnotationTextSpan(range: NSRange(location: 9, length: 2), color: .systemBlue),
+    ])
+}
+
+@MainActor @Test func boldWithoutSelectionAppliesToWhatIsTypedNext() throws {
+    let capture = try Capture()
+    let input = try capture.type("가나")
+    _ = input.performKeyEquivalent(with: capture.event("b", 11, .command))
+    input.insertText("다라", replacementRange: NSRange(location: 2, length: 0))
+    _ = input.performKeyEquivalent(with: capture.event("b", 11, .command))
+    input.insertText("마", replacementRange: NSRange(location: 4, length: 0))
+    #expect(capture.finish().first?.spans == [AnnotationTextSpan(range: NSRange(location: 2, length: 2), bold: true)])
+}
+
+@MainActor @Test func sizeAndFontApplyToWholeTextAndAreRemembered() throws {
+    let capture = try Capture()
+    let input = try capture.type("크게")
+    input.setSelectedRange(NSRange(location: 0, length: 1))
+    for _ in 0..<5 { _ = input.performKeyEquivalent(with: capture.event("=", 24, .command)) }
+    #expect(capture.toolbar.onTextChange?(.family("Helvetica")) == true)
+    let mark = try #require(capture.finish().first)
+    #expect(mark.fontSize == 30)
+    #expect(mark.fontFamily == "Helvetica")
+    #expect(mark.spans.isEmpty)
+    let next = try Capture(defaults: capture.defaults)
+    _ = try next.type("다음")
+    #expect(next.finish().first?.fontSize == 30)
+}
+
+@MainActor @Test func placedTextIsStyledAsAWholeAndUndone() throws {
+    let capture = try Capture()
+    _ = try capture.type("메모")
+    capture.click(NSPoint(x: 800, y: 550)) // 확정 → 골라진 상태
+    capture.key("b", 11, .command)
+    capture.key("=", 24, .command)
+    capture.key("z", 6, .command)
+    let mark = try #require(capture.finish().first)
+    #expect(mark.fontSize == 20)
+    #expect(mark.spans == [AnnotationTextSpan(range: NSRange(location: 0, length: 2), bold: true)])
+}
+
+@MainActor @Test func textRowShowsOnlyForText() throws {
+    let capture = try Capture()
+    let short = capture.toolbar.frame.height
+    capture.key("e", 14)
+    #expect(capture.toolbar.frame.height > short + 20)
+    capture.key("r", 15)
+    #expect(capture.toolbar.frame.height == short)
+}
+
+@MainActor @Test func recolorKeepsPartialColorsUnlessNothingElseIsLeft() {
+    var mark = Annotation(tool: .text, start: .zero, color: .systemRed)
+    mark.text = "가나다"
+    mark.updateRuns(in: NSRange(location: 1, length: 1)) { $0.color = .systemBlue }
+    mark.recolor(.systemGreen)
+    #expect(mark.color == .systemGreen)
+    #expect(mark.spans == [AnnotationTextSpan(range: NSRange(location: 1, length: 1), color: .systemBlue)])
+    mark.updateRuns(in: NSRange(location: 0, length: 3)) { $0.color = .systemBlue }
+    mark.recolor(.systemOrange)
+    #expect(mark.spans.isEmpty)
+}
+
+@MainActor @Test func koreanFontsComeFirstInKorean() {
+    let (main, others) = L10n.$override.withValue(.ko) { AnnotationFonts.families() }
+    #expect(main.contains("Apple SD Gothic Neo"))
+    #expect(!main.contains("Helvetica"))
+    #expect(others.contains("Helvetica"))
 }
