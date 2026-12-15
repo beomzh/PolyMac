@@ -225,3 +225,20 @@ private func box(_ tool: AnnotationTool = .rectangle, from a: CGPoint = CGPoint(
     #expect(host.editor.undo())
     #expect(host.marks[1].color == .systemRed)
 }
+
+@MainActor @Test func ellipseIsHitOnItsOutline() {
+    let marks = [box(.ellipse)] // (100,100)~(200,160)
+    #expect(AnnotationTextEditor.hit(marks, at: CGPoint(x: 101, y: 130), tool: nil) == 0)
+    #expect(AnnotationTextEditor.hit(marks, at: CGPoint(x: 150, y: 159), tool: .ellipse) == 0)
+    #expect(AnnotationTextEditor.hit(marks, at: CGPoint(x: 150, y: 130), tool: nil) == nil) // 안쪽은 비워 둔다
+    #expect(AnnotationTextEditor.hit(marks, at: CGPoint(x: 103, y: 103), tool: nil) == nil) // 네모의 모서리에는 선이 없다
+    #expect(AnnotationTextEditor.hit(marks, at: CGPoint(x: 101, y: 130), tool: .rectangle) == nil)
+    // 아주 납작해도 고를 수 있다
+    #expect(AnnotationTextEditor.hit([box(.ellipse, to: CGPoint(x: 200, y: 104))], at: CGPoint(x: 150, y: 102), tool: nil) == 0)
+}
+
+@Test func shiftResizeMakesACircleFromTheOppositeCorner() {
+    let circle = box(.ellipse).boxResized(from: .topLeft, to: CGPoint(x: 120, y: 150), square: true)
+    #expect(circle.rect == CGRect(x: 120, y: 100, width: 80, height: 80))
+    #expect(box(.ellipse).boxResized(from: .right, to: CGPoint(x: 230, y: 0), square: true).rect == CGRect(x: 100, y: 100, width: 130, height: 60)) // 변 손잡이는 한쪽만
+}

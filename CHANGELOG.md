@@ -2,6 +2,13 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-15 15:46]
+- [Added] - Sources/PolyMacCore/Annotation.swift `AnnotationTool.ellipse`, `squared`: an ellipse tool (`O`); hold ⇧ to draw a circle or a square
+- [Added] - Sources/PolyMacCore/AnnotationTextEditor.swift `hit`, `boxResized`: an ellipse is picked by its outline, then moved, resized, recolored and deleted like a rectangle; ⇧ on a corner handle keeps the sides equal
+- [Changed] - Sources/PolyMacCore/SelectionView.swift, Sources/CaptureModule/PinPanel.swift: the `O` key and shortcut hint in captures, ⇧ in captures and pins
+- [Added] - Tests/PolyMacCoreTests/SelectionViewTests.swift, AnnotationTextEditorTests.swift: drawing, circles, hit area, resizing
+- [Changed] - README.md, README.ko.md, docs/ROADMAP.md, docs/ROADMAP.ko.md: document the ellipse tool
+
 [2026-12-15 15:35]
 - [Added] - Sources/PolyMacCore/AnnotationTextLayout.swift `OutlinedLayoutManager`, `AnnotationTextLayout`: draw the outline behind the letters, so it no longer eats into their color and strokes; the input field and the final text share it
 - [Changed] - Sources/PolyMacCore/AnnotationTextEditor.swift `AnnotationTextInput`, `TypingHint`: font and size apply to the selected characters only, selected text keeps its color, and the typing hint is larger

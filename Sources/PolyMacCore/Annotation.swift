@@ -3,11 +3,12 @@ import PolyMacL10n
 
 /// 캡처 위에 그리는 표시 도구.
 public enum AnnotationTool: String, CaseIterable, Sendable {
-    case rectangle, arrow, pen, text, mosaic, number
+    case rectangle, ellipse, arrow, pen, text, mosaic, number
 
     var symbol: String {
         switch self {
         case .rectangle: return "rectangle"
+        case .ellipse: return "circle"
         case .arrow: return "arrow.up.right"
         case .pen: return "scribble"
         case .text: return "textformat"
@@ -18,7 +19,8 @@ public enum AnnotationTool: String, CaseIterable, Sendable {
 
     var title: String {
         switch self {
-        case .rectangle: return L("사각형 (R) — 드래그해 그리기. 테두리를 끌어 옮기고, 손잡이로 크기 조절, ⌫ 지우기", "Rectangle (R) — drag to draw. Drag the border to move, handles to resize, ⌫ to delete")
+        case .rectangle: return L("사각형 (R) — 드래그해 그리기 (⇧ 정사각형). 테두리를 끌어 옮기고, 손잡이로 크기 조절, ⌫ 지우기", "Rectangle (R) — drag to draw (⇧ for a square). Drag the border to move, handles to resize, ⌫ to delete")
+        case .ellipse: return L("원 (O) — 드래그해 그리기 (⇧ 정원). 테두리를 끌어 옮기고, 손잡이로 크기 조절, ⌫ 지우기", "Ellipse (O) — drag to draw (⇧ for a circle). Drag the border to move, handles to resize, ⌫ to delete")
         case .arrow: return L("화살표 (A) — 드래그해 그리기. 도구를 끄고 누르면 다시 골라 옮기거나 색 바꾸기, ⌫ 지우기", "Arrow (A) — drag to draw. With no tool, click it to move or recolor, ⌫ to delete")
         case .pen: return L("펜 (P)", "Pen (P)")
         case .text: return L("글자 (E) — 누른 곳에 입력. 글자를 끌어 옮기고, 모서리로 크기 조절, 두 번 눌러 고치기, ⌫ 지우기", "Text (E) — click to type. Drag to move, corners to resize, double-click to edit, ⌫ to delete")
@@ -27,10 +29,10 @@ public enum AnnotationTool: String, CaseIterable, Sendable {
         }
     }
 
-    /// 이 도구를 든 채로 이미 그린 표시를 고를 수 있는지 (도구 없음·글자·사각형·모자이크).
+    /// 이 도구를 든 채로 이미 그린 표시를 고를 수 있는지 (도구 없음·글자·사각형·원·모자이크).
     /// 화살표·펜·번호는 겹쳐 그리는 일이 많아, 도구를 든 채로는 고르지 않고 새로 그린다.
     public static func editsMarks(_ tool: AnnotationTool?) -> Bool {
-        tool == nil || tool == .text || tool == .rectangle || tool == .mosaic
+        tool == nil || tool == .text || tool == .rectangle || tool == .ellipse || tool == .mosaic
     }
 
     /// 드래그하지 않고 클릭 한 번으로 놓는 도구
@@ -40,7 +42,7 @@ public enum AnnotationTool: String, CaseIterable, Sendable {
 /// 표시 하나. 좌표는 캡처 영역 왼쪽 아래 기준 포인트 — 이미지에 굽지 않고 따로 들고 있어 나중에 다시 고칠 수 있다.
 public struct Annotation {
     public var tool: AnnotationTool
-    /// 사각형·화살표: [시작, 끝], 펜: 지나간 점들
+    /// 사각형·원·화살표: [시작, 끝], 펜: 지나간 점들
     public var points: [CGPoint]
     public var color: NSColor
     public var lineWidth: CGFloat
@@ -67,12 +69,26 @@ public struct Annotation {
         (annotations.compactMap(\.number).max() ?? 0) + 1
     }
 
-    public mutating func extend(to point: CGPoint) {
+    /// square: 사각형·원을 정사각형·정원으로 (⇧). limit: 그때 넘지 않을 영역
+    public mutating func extend(to point: CGPoint, square: Bool = false, within limit: CGRect? = nil) {
         switch tool {
+        case .rectangle where square, .ellipse where square:
+            points[1] = Self.squared(from: points[0], to: point, within: limit)
         case .pen: points.append(point)
         case .text, .number: points = [point, point] // 누른 채 끌면 놓을 자리를 옮긴다
         default: points[1] = point
         }
+    }
+
+    /// 긴 쪽에 맞춰 가로세로가 같아지는 맞은편 모서리. limit을 넘으면 그 안에 들어갈 만큼 줄인다.
+    static func squared(from anchor: CGPoint, to point: CGPoint, within limit: CGRect? = nil) -> CGPoint {
+        let dx = point.x - anchor.x, dy = point.y - anchor.y
+        var side = max(abs(dx), abs(dy))
+        if let limit {
+            side = min(side, dx < 0 ? anchor.x - limit.minX : limit.maxX - anchor.x, dy < 0 ? anchor.y - limit.minY : limit.maxY - anchor.y)
+            side = max(side, 0)
+        }
+        return CGPoint(x: anchor.x + (dx < 0 ? -side : side), y: anchor.y + (dy < 0 ? -side : side))
     }
 
     /// 클릭만 하고 끌지 않은 표시는 버린다 (글자·번호는 클릭으로 놓는다)
@@ -94,7 +110,7 @@ public struct Annotation {
     var bounds: CGRect {
         switch tool {
         case .text: return AnnotationRenderer.textBounds(self)
-        case .rectangle, .mosaic: return rect
+        case .rectangle, .ellipse, .mosaic: return rect
         case .number:
             let radius = AnnotationRenderer.numberRadius + 3
             return CGRect(x: points[0].x - radius, y: points[0].y - radius, width: radius * 2, height: radius * 2)
@@ -114,7 +130,7 @@ public struct Annotation {
         }.min() ?? .infinity
     }
 
-    /// 사각형·모자이크의 영역
+    /// 사각형·원·모자이크의 영역
     var rect: CGRect {
         let a = points[0], b = points[points.count - 1]
         return CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(b.x - a.x), height: abs(b.y - a.y))
@@ -155,7 +171,9 @@ public enum AnnotationRenderer {
             let start = a.points[0], end = a.points[a.points.count - 1]
             switch a.tool {
             case .rectangle:
-                ctx.stroke(CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y)))
+                ctx.stroke(a.rect)
+            case .ellipse:
+                ctx.strokeEllipse(in: a.rect)
             case .arrow:
                 let angle = atan2(end.y - start.y, end.x - start.x)
                 let head = max(14, a.lineWidth * 4.5)

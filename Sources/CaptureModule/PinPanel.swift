@@ -6,7 +6,7 @@ import VisionKit
 import os
 
 /// 화면 위에 떠 있는 캡처(핀). 드래그로 이동, ⌘드래그로 다른 앱에 PNG로 넣기, 스크롤로 확대/축소, ⌥+스크롤로 투명도, 더블클릭으로 닫기.
-/// 표시(사각형·화살표·펜)는 이미지에 굽지 않고 따로 들고 있어 우클릭 › 표시 편집으로 다시 고칠 수 있다.
+/// 표시(사각형·원·화살표·펜)는 이미지에 굽지 않고 따로 들고 있어 우클릭 › 표시 편집으로 다시 고칠 수 있다.
 /// 우클릭 › 텍스트 선택: 라이브 텍스트(VisionKit, 기기 안에서만)로 핀 위 글자를 드래그해 골라 복사한다.
 @MainActor
 final class PinPanel: NSPanel {
@@ -275,7 +275,7 @@ final class PinPanel: NSPanel {
             item.tag = tag
             return item
         }
-        menu.addItem(add(isEditingMarkup ? L("표시 편집 끝내기", "Finish Markup") : L("표시 편집 (사각형·화살표·펜)", "Markup (box, arrow, pen)"), isEditingMarkup ? #selector(finishEditingFromMenu) : #selector(beginEditing)))
+        menu.addItem(add(isEditingMarkup ? L("표시 편집 끝내기", "Finish Markup") : L("표시 편집 (사각형·원·화살표·펜)", "Markup (box, ellipse, arrow, pen)"), isEditingMarkup ? #selector(finishEditingFromMenu) : #selector(beginEditing)))
         menu.addItem(.separator())
         menu.addItem(add(L("복사", "Copy"), #selector(copyImage)))
         menu.addItem(add(L("저장…", "Save…"), #selector(saveImage)))
@@ -557,11 +557,11 @@ private final class PinCanvasView: NSView, NSDraggingSource {
             return
         }
         if textEditor.selected != nil {
-            textEditor.dragged(to: basePoint(event))
+            textEditor.dragged(to: basePoint(event), square: event.modifierFlags.contains(.shift))
             return
         }
         guard drawing != nil else { return }
-        drawing?.extend(to: basePoint(event))
+        drawing?.extend(to: basePoint(event), square: event.modifierFlags.contains(.shift))
         needsDisplay = true
     }
 

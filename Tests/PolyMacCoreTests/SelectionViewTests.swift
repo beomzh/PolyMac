@@ -34,8 +34,8 @@ private final class Capture {
     var toolbar: AnnotationToolbar { view.subviews.compactMap { $0 as? AnnotationToolbar }.first! }
     var input: NSTextView? { view.subviews.compactMap { $0 as? NSTextView }.first }
 
-    func mouse(_ type: NSEvent.EventType, _ p: NSPoint) -> NSEvent {
-        NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+    func mouse(_ type: NSEvent.EventType, _ p: NSPoint, _ flags: NSEvent.ModifierFlags = []) -> NSEvent {
+        NSEvent.mouseEvent(with: type, location: p, modifierFlags: flags, timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
     }
 
     func click(_ p: NSPoint) {
@@ -43,10 +43,10 @@ private final class Capture {
         view.mouseUp(with: mouse(.leftMouseUp, p))
     }
 
-    func drag(from a: NSPoint, to b: NSPoint) {
-        view.mouseDown(with: mouse(.leftMouseDown, a))
-        view.mouseDragged(with: mouse(.leftMouseDragged, b))
-        view.mouseUp(with: mouse(.leftMouseUp, b))
+    func drag(from a: NSPoint, to b: NSPoint, _ flags: NSEvent.ModifierFlags = []) {
+        view.mouseDown(with: mouse(.leftMouseDown, a, flags))
+        view.mouseDragged(with: mouse(.leftMouseDragged, b, flags))
+        view.mouseUp(with: mouse(.leftMouseUp, b, flags))
     }
 
     func event(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = []) -> NSEvent {
@@ -64,7 +64,7 @@ private final class Capture {
     }
 }
 
-@MainActor @Test(arguments: [("r", UInt16(15), AnnotationTool.rectangle), ("a", 0, .arrow), ("p", 35, .pen)])
+@MainActor @Test(arguments: [("r", UInt16(15), AnnotationTool.rectangle), ("o", 31, .ellipse), ("a", 0, .arrow), ("p", 35, .pen)])
 func escapeTurnsOffToolBeforeClosing(key: String, code: UInt16, tool: AnnotationTool) throws {
     let capture = try Capture()
     capture.key(key, code)
@@ -268,4 +268,29 @@ func escapeTurnsOffToolBeforeClosing(key: String, code: UInt16, tool: Annotation
 @MainActor @Test func boldUsesAHeavierFaceWhenTheFontHasOne() {
     #expect(AnnotationRenderer.textFont(20, family: "Helvetica", bold: true).fontName == "Helvetica-Bold")
     #expect(AnnotationRenderer.textFont(20, family: "AppleMyungjo", bold: true).familyName == "AppleMyungjo") // 굵은 모양이 없으면 그리면서 굵게
+}
+
+@MainActor @Test func ellipseIsDrawnResizedAndRecolored() throws {
+    let capture = try Capture()
+    capture.key("o", 31)
+    capture.drag(from: NSPoint(x: 400, y: 300), to: NSPoint(x: 500, y: 360))
+    capture.drag(from: NSPoint(x: 500, y: 360), to: NSPoint(x: 520, y: 400)) // 방금 그린 것이 골라져 있어 손잡이가 잡힌다
+    capture.key("5", 23)
+    let marks = capture.finish()
+    #expect(marks.count == 1)
+    #expect(marks.first?.tool == .ellipse)
+    #expect(marks.first?.rect == CGRect(x: 100, y: 100, width: 120, height: 100))
+    #expect(marks.first?.color == .systemBlue)
+}
+
+@MainActor @Test(arguments: [("r", UInt16(15)), ("o", 31)])
+func shiftKeepsSidesEqual(key: String, code: UInt16) throws {
+    let capture = try Capture()
+    capture.key(key, code)
+    capture.drag(from: NSPoint(x: 400, y: 300), to: NSPoint(x: 480, y: 330), .shift)
+    capture.escape()
+    capture.key(key, code)
+    capture.drag(from: NSPoint(x: 600, y: 560), to: NSPoint(x: 800, y: 580), .shift) // 위로 40밖에 없으니 영역 안에서 멈춘다
+    let marks = capture.finish()
+    #expect(marks.map(\.rect.size) == [CGSize(width: 80, height: 80), CGSize(width: 40, height: 40)])
 }

@@ -14,7 +14,7 @@ final class CaptureBackgroundView: NSView {
 }
 
 /// 캡처 영역 선택·편집 화면 (모니터마다 하나). 배경 위에 투명하게 겹쳐
-/// 어둡게 덮기, 선택 영역, 돋보기, 크기, 단축키 안내, 표시(사각형·화살표·펜)를 그린다.
+/// 어둡게 덮기, 선택 영역, 돋보기, 크기, 단축키 안내, 표시(사각형·원·화살표·펜)를 그린다.
 final class SelectionView: NSView {
     struct Outcome {
         let image: CGImage
@@ -268,7 +268,7 @@ final class SelectionView: NSView {
             rows = [
                 (L("드래그", "Drag"), L("안쪽: 이동 · 테두리: 크기 조절", "inside: move · edge: resize")),
                 ("← ↑ ↓ →", L("1px 이동 (⇧ 10px)", "move 1px (⇧ 10px)")),
-                ("R A P", L("사각형 · 화살표 · 펜", "box · arrow · pen")),
+                ("R O A P", L("사각형 · 원 · 화살표 · 펜", "box · ellipse · arrow · pen")),
                 ("E M N", L("글자 · 모자이크 · 번호", "text · mosaic · number")),
                 ("1 ~ 8", L("색상 (고른 표시도 바뀜)", "color (selected mark too)")),
                 ("⌘Z", L("표시 되돌리기", "undo markup")),
@@ -577,9 +577,9 @@ final class SelectionView: NSView {
             setSelection(resized(original, h, to: p))
         case .annotating:
             let clamped = NSPoint(x: min(max(p.x, selection.minX), selection.maxX), y: min(max(p.y, selection.minY), selection.maxY))
-            drawing?.extend(to: local(clamped))
+            drawing?.extend(to: local(clamped), square: event.modifierFlags.contains(.shift), within: CGRect(origin: .zero, size: selection.size))
         case .editingText:
-            textEditor.dragged(to: local(p))
+            textEditor.dragged(to: local(p), square: event.modifierFlags.contains(.shift))
         case nil:
             break
         }
@@ -690,6 +690,7 @@ final class SelectionView: NSView {
         case ("s", true): complete(.save)
         case ("\r", _): complete(.copy)
         case ("r", false): pick(.rectangle)
+        case ("o", false): pick(.ellipse)
         case ("a", false): pick(.arrow)
         case ("p", false): pick(.pen)
         case ("e", false): pick(.text)

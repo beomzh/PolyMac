@@ -29,12 +29,18 @@ extension Annotation {
         return result
     }
 
-    /// 사각형·모자이크처럼 상자 모양인 표시
-    public var isBox: Bool { tool == .rectangle || tool == .mosaic }
+    /// 사각형·원·모자이크처럼 상자 모양인 표시
+    public var isBox: Bool { tool == .rectangle || tool == .ellipse || tool == .mosaic }
 
     /// 상자의 handle 손잡이를 point로 끌었을 때. 손잡이가 붙은 변만 움직이고, 맞은편을 넘어가면 뒤집힌다.
-    func boxResized(from handle: AnnotationTextEditor.BoxHandle, to point: CGPoint) -> Annotation {
+    /// square: 모서리 손잡이로 사각형·원을 정사각형·정원으로 (⇧)
+    func boxResized(from handle: AnnotationTextEditor.BoxHandle, to point: CGPoint, square: Bool = false) -> Annotation {
         let box = rect
+        var point = point
+        if square, tool != .mosaic, handle.isCorner {
+            let anchor = CGPoint(x: handle.movesLeft ? box.maxX : box.minX, y: handle.movesBottom ? box.maxY : box.minY)
+            point = Self.squared(from: anchor, to: point)
+        }
         var minX = box.minX, maxX = box.maxX, minY = box.minY, maxY = box.maxY
         if handle.movesLeft { minX = point.x }
         if handle.movesRight { maxX = point.x }
@@ -47,8 +53,8 @@ extension Annotation {
 }
 
 /// 캡처·핀에서 같이 쓰는 표시 편집: 표시를 고르고, 옮기고, 색을 바꾸고, 지우고, 되돌린다.
-/// 글자(놓을 자리 미리 보기, 고쳐 쓰기)와 상자(사각형·모자이크)는 크기도 바꾼다.
-/// 사각형은 테두리를, 화살표·펜은 선을, 모자이크·번호는 안쪽을 눌러 고른다.
+/// 글자(놓을 자리 미리 보기, 고쳐 쓰기)와 상자(사각형·원·모자이크)는 크기도 바꾼다.
+/// 사각형·원은 테두리를, 화살표·펜은 선을, 모자이크·번호는 안쪽을 눌러 고른다.
 /// 좌표는 표시 좌표(annotation). 화면 좌표로 바꾸는 일과 표시 목록은 쓰는 쪽이 넘겨준다.
 @MainActor
 public final class AnnotationTextEditor {
@@ -65,6 +71,8 @@ public final class AnnotationTextEditor {
         var movesRight: Bool { self == .topRight || self == .right || self == .bottomRight }
         var movesTop: Bool { self == .topLeft || self == .top || self == .topRight }
         var movesBottom: Bool { self == .bottomLeft || self == .bottom || self == .bottomRight }
+
+        var isCorner: Bool { (movesLeft || movesRight) && (movesTop || movesBottom) }
 
         func point(in box: CGRect) -> CGPoint {
             CGPoint(x: movesLeft ? box.minX : movesRight ? box.maxX : box.midX,
@@ -198,16 +206,16 @@ public final class AnnotationTextEditor {
         annotations.indices.last { annotations[$0].tool == .text && AnnotationRenderer.textBounds(annotations[$0]).insetBy(dx: -4, dy: -4).contains(point) }
     }
 
-    /// tool 도구를 들고 있을 때 고를 수 있는 표시인지: 도구 없음 = 전부, 글자 도구 = 글자, 사각형·모자이크 도구 = 같은 종류
+    /// tool 도구를 들고 있을 때 고를 수 있는 표시인지: 도구 없음 = 전부, 글자 도구 = 글자, 사각형·원·모자이크 도구 = 같은 종류
     static func editable(_ annotation: Annotation, with tool: AnnotationTool?) -> Bool {
         switch tool {
         case nil: return true
-        case .text?, .rectangle?, .mosaic?: return annotation.tool == tool
+        case .text?, .rectangle?, .ellipse?, .mosaic?: return annotation.tool == tool
         default: return false
         }
     }
 
-    /// 맨 위에 있는 표시부터. 사각형은 테두리 근처, 화살표·펜은 선 근처, 모자이크·번호는 안쪽, 글자는 글자 영역.
+    /// 맨 위에 있는 표시부터. 사각형·원은 테두리 근처, 화살표·펜은 선 근처, 모자이크·번호는 안쪽, 글자는 글자 영역.
     static func hit(_ annotations: [Annotation], at point: CGPoint, tool: AnnotationTool?, tolerance: CGFloat = 5) -> Int? {
         annotations.indices.last { index in
             let a = annotations[index]
@@ -218,6 +226,9 @@ public final class AnnotationTextEditor {
             case .rectangle:
                 let band = a.lineWidth / 2 + tolerance
                 return a.rect.insetBy(dx: -band, dy: -band).contains(point) && !a.rect.insetBy(dx: band, dy: band).contains(point)
+            case .ellipse:
+                let band = a.lineWidth / 2 + tolerance
+                return Self.ellipse(a.rect.insetBy(dx: -band, dy: -band), contains: point) && !Self.ellipse(a.rect.insetBy(dx: band, dy: band), contains: point)
             case .mosaic:
                 return a.rect.contains(point)
             case .arrow, .pen:
@@ -226,6 +237,13 @@ public final class AnnotationTextEditor {
                 return hypot(point.x - a.points[0].x, point.y - a.points[0].y) <= AnnotationRenderer.numberRadius + 2
             }
         }
+    }
+
+    /// 너무 납작해 안쪽이 없는 타원(null·빈 영역)이면 false
+    private static func ellipse(_ box: CGRect, contains point: CGPoint) -> Bool {
+        guard !box.isNull, box.width > 0, box.height > 0 else { return false }
+        let x = (point.x - box.midX) / (box.width / 2), y = (point.y - box.midY) / (box.height / 2)
+        return x * x + y * y <= 1
     }
 
     static func boxHandle(of box: CGRect, at point: CGPoint, tolerance: CGFloat) -> BoxHandle? {
@@ -336,7 +354,8 @@ public final class AnnotationTextEditor {
         NSCursor.closedHand.set()
     }
 
-    public func dragged(to point: CGPoint) {
+    /// square: ⇧를 누른 채 끌 때 (사각형·원의 가로세로를 같게)
+    public func dragged(to point: CGPoint, square: Bool = false) {
         guard let selected, let grab else { return }
         var annotations = get()
         guard annotations.indices.contains(selected) else { return }
@@ -347,7 +366,7 @@ public final class AnnotationTextEditor {
         case .resize(let start, let corner):
             annotations[selected] = start.textResized(from: corner, to: point)
         case .resizeBox(let start, let handle):
-            annotations[selected] = start.boxResized(from: handle, to: point)
+            annotations[selected] = start.boxResized(from: handle, to: point, square: square)
         }
         moved = true
         set(annotations)
