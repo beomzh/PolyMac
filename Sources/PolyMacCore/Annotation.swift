@@ -21,7 +21,7 @@ public enum AnnotationTool: String, CaseIterable, Sendable {
         switch self {
         case .rectangle: return L("사각형 (R) — 드래그해 그리기 (⇧ 정사각형). 테두리를 끌어 옮기고, 손잡이로 크기 조절, ⌫ 지우기", "Rectangle (R) — drag to draw (⇧ for a square). Drag the border to move, handles to resize, ⌫ to delete")
         case .ellipse: return L("원 (O) — 드래그해 그리기 (⇧ 정원). 테두리를 끌어 옮기고, 손잡이로 크기 조절, ⌫ 지우기", "Ellipse (O) — drag to draw (⇧ for a circle). Drag the border to move, handles to resize, ⌫ to delete")
-        case .arrow: return L("화살표 (A) — 드래그해 그리기. 도구를 끄고 누르면 다시 골라 옮기거나 색 바꾸기, ⌫ 지우기", "Arrow (A) — drag to draw. With no tool, click it to move or recolor, ⌫ to delete")
+        case .arrow: return L("화살표 (C) — 드래그해 그리기. 도구를 끄고 누르면 다시 골라 옮기거나 색 바꾸기, ⌫ 지우기", "Arrow (C) — drag to draw. With no tool, click it to move or recolor, ⌫ to delete")
         case .pen: return L("펜 (P)", "Pen (P)")
         case .text: return L("글자 (E) — 누른 곳에 입력. 글자를 끌어 옮기고, 모서리로 크기 조절, 두 번 눌러 고치기, ⌫ 지우기", "Text (E) — click to type. Drag to move, corners to resize, double-click to edit, ⌫ to delete")
         case .mosaic: return L("모자이크 (M) — 가릴 곳을 드래그. 끌어 옮기고, 손잡이로 크기 조절, ⌫ 지우기", "Mosaic (M) — drag over what to hide. Drag to move, handles to resize, ⌫ to delete")
@@ -341,7 +341,11 @@ public enum AnnotationRenderer {
         // 글자 영역은 현재 글자 위치 기준으로 재므로, 앞 표시가 옮겨 둔 위치를 먼저 원점으로 돌린다
         ctx.textPosition = .zero
         let bounds = CTLineGetImageBounds(line, ctx)
-        ctx.textPosition = CGPoint(x: center.x - bounds.width / 2 - bounds.minX, y: center.y - bounds.height / 2 - bounds.minY)
+        // 가로는 잉크 영역이 아니라 글꼴이 정한 글자 폭의 가운데로 — 1은 세로획이 오른쪽에 있어 잉크 영역으로 맞추면 쏠려 보인다.
+        // 1만 있는 번호는 그래도 조금 남아서 더 옮긴다.
+        let width = CTLineGetTypographicBounds(line, nil, nil, nil)
+        let nudge = String(number).allSatisfy { $0 == "1" } ? radius * 0.035 : 0
+        ctx.textPosition = CGPoint(x: center.x - width / 2 - nudge, y: center.y - bounds.height / 2 - bounds.minY)
         CTLineDraw(line, ctx)
     }
 

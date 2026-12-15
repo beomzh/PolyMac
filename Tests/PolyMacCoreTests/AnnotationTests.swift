@@ -76,3 +76,26 @@ private func pixel(_ data: [UInt8], _ x: Int, _ yFromTop: Int) -> [UInt8] {
         #expect(hasDigit, "number \(mark.number ?? 0) is not inside its circle")
     }
 }
+
+/// 1은 세로획이 오른쪽에 있다. 잉크 영역이 아니라 무게중심이 동그라미 가운데 가까이 와야 쏠려 보이지 않는다.
+@Test @MainActor func digitOneIsBalancedInItsCircle() {
+    let size = 400
+    for number in [1, 2, 8, 11] {
+        let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        var mark = Annotation(tool: .number, start: CGPoint(x: 200, y: 200), color: NSColor(srgbRed: 0, green: 0, blue: 0.5, alpha: 1))
+        mark.number = number
+        mark.numberRadius = 100
+        AnnotationRenderer.draw([mark], in: ctx)
+        let data = ctx.data!.assumingMemoryBound(to: UInt8.self)
+        var mass = 0.0, moment = 0.0
+        for y in 110..<290 { // 흰 테두리는 빼고
+            for x in 115..<285 where hypot(Double(x) - 200, Double(y) - 200) < 85 {
+                let white = Double(data[(y * size + x) * 4])
+                mass += white
+                moment += white * (Double(x) + 0.5)
+            }
+        }
+        #expect(abs(moment / mass - 200) < 3, "number \(number): \(moment / mass)")
+    }
+}

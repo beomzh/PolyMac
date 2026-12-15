@@ -122,8 +122,8 @@ Then run `scripts/build-app.sh --install` → [reset permissions](#troubleshooti
 
 | Tool | Key |
 |---|---|
-| Box / ellipse / arrow / pen | `R` / `O` / `A` / `P` (press again to deselect). Hold `⇧` while drawing or dragging a corner handle for a square or a circle. A box or an ellipse you just drew stays selected: drag its handles to resize it, drag its border to move it, `⌫` to delete. Later, click its border with no tool or the same tool to select it again (a mosaic: click inside it). An arrow also stays selected after you draw it; later, turn the tool off and click the line of an arrow or pen stroke, or a number, to move or delete it |
-| Text / mosaic / numbers | `E` / `M` / `N` — text is typed right where you click. Hover to see a faint preview of where it goes, or double-click inside the area without choosing a tool. `↩` done, `⇧↩` new line, `Esc` cancel. Drag placed text to move it, drag a corner to resize, double-click to edit, `⌫` to delete (arrow keys move 1px, `⇧` 10px). Mosaic: drag over what to hide. Numbers: 1, 2, 3… on each click. Drag a corner to resize a number; the next one gets the size of the last |
+| Box / ellipse / arrow / pen | `R` / `O` / `C` / `P` (press again to deselect). Hold `⇧` while drawing or dragging a corner handle for a square or a circle. A box or an ellipse you just drew stays selected: drag its handles to resize it, drag its border to move it, `⌫` to delete. Later, click its border with no tool or the same tool to select it again (a mosaic: click inside it). An arrow also stays selected after you draw it; later, turn the tool off and click the line of an arrow or pen stroke, or a number, to move or delete it |
+| Text / mosaic / numbers | `E` / `M` / `N` — text is typed right where you click. Hover to see a faint preview of where it goes, or double-click inside the area without choosing a tool. `↩` done, `⇧↩` new line, `Esc` cancel. Drag placed text to move it, drag a corner to resize, double-click to edit, `⌫` to delete (arrow keys or `W` `A` `S` `D` move 1px, `⇧` 10px). Mosaic: drag over what to hide. Numbers: 1, 2, 3… on each click. Drag a corner to resize a number; the next one gets the size of the last |
 | Color | The 8 dots on the toolbar or `1`–`8` — red (default), orange, yellow, green, blue, purple, black, white. If a mark is selected, or you just drew a box, an ellipse or an arrow, its color changes too (`⌘Z` to undo). While typing text, click a dot or press `⌘1`–`⌘8` |
 | Text style | With the text tool on or a text selected, the toolbar shows a second row. **Font**, **size** (`⌘+`/`⌘−`), **bold** `⌘B`, **strikethrough** `⌘⇧X` and **color** apply only to the part you select while typing. With nothing selected, bold and strikethrough apply to what you type next, and font, size and color to the whole text. A font and size applied to the whole text are remembered for the next capture |
 | Undo | `⌘Z` |
@@ -134,9 +134,9 @@ Then run `scripts/build-app.sh --install` → [reset permissions](#troubleshooti
 Letter shortcuts (R, A, P, T, F, C and so on) follow key positions even when a Korean input source is active.
 
 **Capture screen** — the screen dims, the cursor becomes a crosshair, and the keys available at that step appear at the bottom left.
-- **Magnifier**: 15×15 pixel zoom next to the cursor, coordinates, and the color at that point (RGB/HEX). `C` copies the color, `⇧` switches RGB↔HEX
+- **Magnifier**: 15×15 pixel zoom next to the cursor, coordinates, and the color at that point (RGB/HEX). `C` copies the color before you select an area, `⇧` switches RGB↔HEX
 - **Size**: pixel size at the top left of the selection
-- **Adjust the area** (after selecting): drag inside to move, drag **anywhere on the border** to resize (corners in two directions), arrow keys move 1px (`⇧` 10px), `⌘A` whole screen
+- **Adjust the area** (after selecting): drag inside to move, drag **anywhere on the border** to resize (corners in two directions), arrow keys or `W` `A` `S` `D` move 1px (`⇧` 10px), `⌘A` whole screen
 
 **Window detection** — while selecting, the window under the mouse gets a blue outline. **Just click to select that window's exact frame**, or drag to choose your own area. When the capture ends, focus returns to the app you were using.
 

@@ -64,7 +64,7 @@ private final class Capture {
     }
 }
 
-@MainActor @Test(arguments: [("r", UInt16(15), AnnotationTool.rectangle), ("o", 31, .ellipse), ("a", 0, .arrow), ("p", 35, .pen)])
+@MainActor @Test(arguments: [("r", UInt16(15), AnnotationTool.rectangle), ("o", 31, .ellipse), ("c", 8, .arrow), ("p", 35, .pen)])
 func escapeTurnsOffToolBeforeClosing(key: String, code: UInt16, tool: AnnotationTool) throws {
     let capture = try Capture()
     capture.key(key, code)
@@ -79,7 +79,7 @@ func escapeTurnsOffToolBeforeClosing(key: String, code: UInt16, tool: Annotation
 
 @MainActor @Test func escapeKeepsDrawnMarksAndDropsHalfDrawnOne() throws {
     let capture = try Capture()
-    capture.key("a", 0)
+    capture.key("c", 8)
     capture.drag(from: NSPoint(x: 400, y: 300), to: NSPoint(x: 600, y: 400))
     capture.view.mouseDown(with: capture.mouse(.leftMouseDown, NSPoint(x: 400, y: 500)))
     capture.view.mouseDragged(with: capture.mouse(.leftMouseDragged, NSPoint(x: 700, y: 500)))
@@ -90,7 +90,7 @@ func escapeTurnsOffToolBeforeClosing(key: String, code: UInt16, tool: Annotation
 }
 
 @MainActor @Test func colorChangesTheMarkJustDrawn() throws {
-    for (key, code) in [("r", UInt16(15)), ("a", 0)] {
+    for (key, code) in [("r", UInt16(15)), ("c", 8)] {
         let capture = try Capture()
         capture.key(key, code)
         capture.drag(from: NSPoint(x: 400, y: 300), to: NSPoint(x: 600, y: 400))
@@ -103,7 +103,7 @@ func escapeTurnsOffToolBeforeClosing(key: String, code: UInt16, tool: Annotation
 
 @MainActor @Test func olderArrowIsPickedWithoutToolAndRecolored() throws {
     let capture = try Capture()
-    capture.key("a", 0)
+    capture.key("c", 8)
     capture.drag(from: NSPoint(x: 400, y: 300), to: NSPoint(x: 600, y: 300))
     capture.drag(from: NSPoint(x: 400, y: 500), to: NSPoint(x: 600, y: 500))
     capture.escape()
@@ -311,4 +311,19 @@ func shiftKeepsSidesEqual(key: String, code: UInt16) throws {
     capture.key("z", 6, .command)
     marks = capture.finish()
     #expect(marks.last?.numberRadius == 30)
+}
+
+@MainActor @Test func wasdMovesAreaAndSelectedMarkLikeArrowKeys() throws {
+    let capture = try Capture() // (300,200)에서 시작하는 영역
+    capture.key("d", 2); capture.key("w", 13); capture.key("w", 13)
+    capture.key("a", 0); capture.key("a", 0); capture.key("s", 1)
+    #expect(capture.toolbar.selectedTool == nil)
+    capture.key("\u{F703}", 124, .shift); capture.key("W", 13, .shift); capture.key("\u{F701}", 125, .shift)
+    capture.key("ㅈ", 13) // 한글 입력 상태에서도
+    capture.key("n", 45)
+    capture.click(NSPoint(x: 400, y: 400))
+    let start = try #require(capture.view.annotations.first?.points.first)
+    #expect(start == CGPoint(x: 91, y: 198)) // 영역이 (309, 202)로 옮겨졌다
+    capture.key("d", 2); capture.key("s", 1); capture.key("s", 1)
+    #expect(capture.view.annotations.first?.points.first == CGPoint(x: 92, y: 196)) // 고른 번호만 움직인다
 }

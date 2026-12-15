@@ -243,7 +243,7 @@ final class SelectionView: NSView {
     private static let hintsRowHeight: CGFloat = 27
 
     private static func hintsSize(rows: Int) -> NSSize {
-        NSSize(width: 350, height: CGFloat(rows) * hintsRowHeight + 48)
+        NSSize(width: 376, height: CGFloat(rows) * hintsRowHeight + 48)
     }
 
     /// 단축키 안내가 캡처 영역이나 도구 막대를 가리지 않는 구석을 고른다. 없으면 왼쪽 아래.
@@ -267,8 +267,8 @@ final class SelectionView: NSView {
         if isSelected {
             rows = [
                 (L("드래그", "Drag"), L("안쪽: 이동 · 테두리: 크기 조절", "inside: move · edge: resize")),
-                ("← ↑ ↓ →", L("1px 이동 (⇧ 10px)", "move 1px (⇧ 10px)")),
-                ("R O A P", L("사각형 · 원 · 화살표 · 펜", "box · ellipse · arrow · pen")),
+                ("WASD ←↑↓→", L("1px 이동 (⇧ 10px)", "move 1px (⇧ 10px)")),
+                ("R O C P", L("사각형 · 원 · 화살표 · 펜", "box · ellipse · arrow · pen")),
                 ("E M N", L("글자 · 모자이크 · 번호", "text · mosaic · number")),
                 ("1 ~ 8", L("색상 (고른 표시도 바뀜)", "color (selected mark too)")),
                 ("⌘Z", L("표시 되돌리기", "undo markup")),
@@ -302,7 +302,7 @@ final class SelectionView: NSView {
         for (i, row) in rows.enumerated() {
             let y = panel.maxY - 63 - CGFloat(i) * rowHeight
             keycap(row.0, at: NSPoint(x: panel.minX + 14, y: y), ctx)
-            text(row.1, at: NSPoint(x: panel.minX + 112, y: y + 2), size: 14.5)
+            text(row.1, at: NSPoint(x: panel.minX + 136, y: y + 2), size: 14.5)
         }
     }
 
@@ -668,17 +668,14 @@ final class SelectionView: NSView {
             confirmSelection()
             return
         }
-        if !cmd, key == "c" { copyColor(); return }
+        // 영역을 고르기 전에는 돋보기의 색상 복사, 고른 뒤에는 화살표 도구
+        if !cmd, key == "c", !isSelected { copyColor(); return }
         guard isSelected else { return }
         if cmd, toolbar?.handleTextKey(event) == true { return }
 
-        let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
-        switch Int(event.keyCode) {
-        case 123: if !textEditor.nudge(dx: -step, dy: 0) { nudge(-step, 0) }; return
-        case 124: if !textEditor.nudge(dx: step, dy: 0) { nudge(step, 0) }; return
-        case 125: if !textEditor.nudge(dx: 0, dy: -step) { nudge(0, -step) }; return
-        case 126: if !textEditor.nudge(dx: 0, dy: step) { nudge(0, step) }; return
-        default: break
+        if let move = event.moveStep {
+            if !textEditor.nudge(dx: move.dx, dy: move.dy) { nudge(move.dx, move.dy) }
+            return
         }
         if !cmd, let key, let n = Int(key), (1...AnnotationToolbar.palette.count).contains(n) {
             toolbar?.selectColor(n - 1)
@@ -691,7 +688,7 @@ final class SelectionView: NSView {
         case ("\r", _): complete(.copy)
         case ("r", false): pick(.rectangle)
         case ("o", false): pick(.ellipse)
-        case ("a", false): pick(.arrow)
+        case ("c", false): pick(.arrow)
         case ("p", false): pick(.pen)
         case ("e", false): pick(.text)
         case ("m", false): pick(.mosaic)
