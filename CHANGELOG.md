@@ -2,6 +2,9 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-15 15:07]
+- [Changed] - CHANGELOG.md: record the PR #61 (feat/recolor-marks) push
+
 [2026-12-15 14:58]
 - [Added] - Sources/PolyMacCore/AnnotationTextEditor.swift `recolor`, `ColorKeyTextView`: picking a color changes the text being typed (also ⌘1-8) or the selected mark; before, it only applied to marks drawn later
 - [Added] - Sources/PolyMacCore/AnnotationTextEditor.swift `hit`, Sources/PolyMacCore/Annotation.swift `bounds`, `distanceToLine`, `staysSelected`: arrows, pen strokes and numbers can be selected with no tool; an arrow stays selected after drawing
