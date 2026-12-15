@@ -25,14 +25,14 @@ public enum AnnotationTool: String, CaseIterable, Sendable {
         case .pen: return L("펜 (P)", "Pen (P)")
         case .text: return L("글자 (E) — 누른 곳에 입력. 글자를 끌어 옮기고, 모서리로 크기 조절, 두 번 눌러 고치기, ⌫ 지우기", "Text (E) — click to type. Drag to move, corners to resize, double-click to edit, ⌫ to delete")
         case .mosaic: return L("모자이크 (M) — 가릴 곳을 드래그. 끌어 옮기고, 손잡이로 크기 조절, ⌫ 지우기", "Mosaic (M) — drag over what to hide. Drag to move, handles to resize, ⌫ to delete")
-        case .number: return L("번호 (N) — 클릭할 때마다 1, 2, 3…", "Number (N) — each click adds 1, 2, 3…")
+        case .number: return L("번호 (N) — 클릭할 때마다 1, 2, 3… 끌어 옮기고, 모서리로 크기 조절, ⌫ 지우기", "Number (N) — each click adds 1, 2, 3… Drag to move, corners to resize, ⌫ to delete")
         }
     }
 
-    /// 이 도구를 든 채로 이미 그린 표시를 고를 수 있는지 (도구 없음·글자·사각형·원·모자이크).
-    /// 화살표·펜·번호는 겹쳐 그리는 일이 많아, 도구를 든 채로는 고르지 않고 새로 그린다.
+    /// 이 도구를 든 채로 이미 그린 표시를 고를 수 있는지 (도구 없음·글자·사각형·원·모자이크·번호).
+    /// 화살표·펜은 겹쳐 그리는 일이 많아, 도구를 든 채로는 고르지 않고 새로 그린다.
     public static func editsMarks(_ tool: AnnotationTool?) -> Bool {
-        tool == nil || tool == .text || tool == .rectangle || tool == .ellipse || tool == .mosaic
+        tool == nil || tool == .text || tool == .rectangle || tool == .ellipse || tool == .mosaic || tool == .number
     }
 
     /// 드래그하지 않고 클릭 한 번으로 놓는 도구
@@ -56,12 +56,22 @@ public struct Annotation {
     public var spans: [AnnotationTextSpan] = []
     /// 번호 도구의 숫자 (points[0]이 동그라미 가운데)
     public var number: Int?
+    /// 번호 동그라미의 반지름 (포인트)
+    public var numberRadius: CGFloat = AnnotationRenderer.numberRadius
 
     public init(tool: AnnotationTool, start: CGPoint, color: NSColor, lineWidth: CGFloat = 3) {
         self.tool = tool
         self.points = [start, start]
         self.color = color
         self.lineWidth = lineWidth
+    }
+
+    /// 새로 놓을 번호 표시 — 숫자는 다음 번호, 크기는 마지막 번호와 같게
+    public static func nextNumberMark(at point: CGPoint, color: NSColor, after annotations: [Annotation]) -> Annotation {
+        var mark = Annotation(tool: .number, start: point, color: color)
+        mark.number = nextNumber(after: annotations)
+        if let last = annotations.last(where: { $0.tool == .number }) { mark.numberRadius = last.numberRadius }
+        return mark
     }
 
     /// 다음 번호 — 이미 놓인 번호 중 가장 큰 것 + 1
@@ -102,9 +112,9 @@ public struct Annotation {
         }
     }
 
-    /// 그린 직후 골라 둘 표시인지 — 상자는 손잡이로 고치게, 화살표는 바로 색을 바꾸게.
-    /// 펜·번호는 이어서 여러 개를 놓으므로 고르지 않는다.
-    public var staysSelected: Bool { isBox || tool == .arrow }
+    /// 그린 직후 골라 둘 표시인지 — 상자·번호는 손잡이로 고치게, 화살표는 바로 색을 바꾸게.
+    /// 펜은 이어서 여러 획을 그리므로 고르지 않는다.
+    public var staysSelected: Bool { isBox || tool == .arrow || tool == .number }
 
     /// 표시가 차지하는 영역 (고른 표시의 테두리)
     var bounds: CGRect {
@@ -112,7 +122,7 @@ public struct Annotation {
         case .text: return AnnotationRenderer.textBounds(self)
         case .rectangle, .ellipse, .mosaic: return rect
         case .number:
-            let radius = AnnotationRenderer.numberRadius + 3
+            let radius = numberRadius + Self.numberPadding
             return CGRect(x: points[0].x - radius, y: points[0].y - radius, width: radius * 2, height: radius * 2)
         case .arrow, .pen:
             let xs = points.map(\.x), ys = points.map(\.y)
@@ -145,8 +155,8 @@ private extension NSColor {
 public enum AnnotationRenderer {
     /// 글자 크기 (포인트)
     public static let fontSize: CGFloat = 20
-    /// 번호 동그라미의 반지름 (포인트)
-    static let numberRadius: CGFloat = 13
+    /// 번호 동그라미의 처음 반지름 (포인트)
+    public static let numberRadius: CGFloat = 13
 
     /// 모자이크가 가릴 원본 그림: 표시 좌표 (0,0)이 그림의 어디(포인트, 왼쪽 아래 기준)에 해당하는지
     public struct Source {
@@ -195,7 +205,7 @@ public enum AnnotationRenderer {
             case .text:
                 drawText(a, in: ctx)
             case .number:
-                drawNumber(a.number ?? 0, at: start, color: a.color, in: ctx)
+                drawNumber(a.number ?? 0, at: start, radius: a.numberRadius, color: a.color, in: ctx)
             }
             ctx.restoreGState()
         }
@@ -316,16 +326,16 @@ public enum AnnotationRenderer {
     }
 
     /// 색 동그라미 안의 흰 숫자
-    private static func drawNumber(_ number: Int, at center: CGPoint, color: NSColor, in ctx: CGContext) {
-        let radius = numberRadius
+    private static func drawNumber(_ number: Int, at center: CGPoint, radius: CGFloat, color: NSColor, in ctx: CGContext) {
+        let scale = radius / numberRadius
         ctx.setFillColor(color.cgColor)
         ctx.fillEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
         ctx.setStrokeColor(NSColor.white.cgColor)
-        ctx.setLineWidth(2)
+        ctx.setLineWidth(2 * scale)
         ctx.strokeEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
         let textColor = color.brightness > 0.75 ? NSColor.black : NSColor.white
         let attributed = NSAttributedString(string: "\(number)", attributes: [
-            .font: NSFont.systemFont(ofSize: 15, weight: .bold), .foregroundColor: textColor,
+            .font: NSFont.systemFont(ofSize: 15 * scale, weight: .bold), .foregroundColor: textColor,
         ])
         let line = CTLineCreateWithAttributedString(attributed)
         // 글자 영역은 현재 글자 위치 기준으로 재므로, 앞 표시가 옮겨 둔 위치를 먼저 원점으로 돌린다

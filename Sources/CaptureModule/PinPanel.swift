@@ -512,8 +512,7 @@ private final class PinCanvasView: NSView, NSDraggingSource {
         if let pin, let tool = pin.markupBar?.selectedTool {
             let color = pin.markupBar?.color ?? .systemRed
             textEditor.select(nil)
-            drawing = Annotation(tool: tool, start: basePoint(event), color: color)
-            if tool == .number { drawing?.number = Annotation.nextNumber(after: pin.annotations) }
+            drawing = tool == .number ? .nextNumberMark(at: basePoint(event), color: color, after: pin.annotations) : Annotation(tool: tool, start: basePoint(event), color: color)
             return
         }
         let edges = resizeEdges(event)
@@ -577,7 +576,7 @@ private final class PinCanvasView: NSView, NSDraggingSource {
         if finished.isMeaningful, let pin {
             textEditor.willChange()
             pin.annotations.append(finished)
-            // 그린 상자·화살표는 바로 골라 둔다 — 색을 바꾸거나 손잡이로 크기를 고칠 수 있게
+            // 그린 상자·화살표·번호는 바로 골라 둔다 — 색을 바꾸거나 손잡이로 크기를 고칠 수 있게
             if finished.staysSelected { textEditor.select(pin.annotations.count - 1) }
         }
         drawing = nil

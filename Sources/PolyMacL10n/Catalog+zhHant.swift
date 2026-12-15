@@ -570,7 +570,7 @@ extension Catalog {
         "Pen (P)": "畫筆（P）",
         "Text (E) — click to type. Drag to move, corners to resize, double-click to edit, ⌫ to delete": "文字（E）— 點擊輸入。拖動以移動，拖動角以調整大小，雙擊編輯，⌫ 刪除",
         "Mosaic (M) — drag over what to hide. Drag to move, handles to resize, ⌫ to delete": "馬賽克（M）— 拖過要隱藏的內容。拖曳可移動，拖曳控點調整大小，⌫ 刪除",
-        "Number (N) — each click adds 1, 2, 3…": "編號（N）— 每次點擊添加 1、2、3…",
+        "Number (N) — each click adds 1, 2, 3… Drag to move, corners to resize, ⌫ to delete": "編號（N）— 每次點擊添加 1、2、3…。拖曳可移動，拖曳角調整大小，⌫ 刪除",
         "Orange": "橙色",
         "Yellow": "黃色",
         "Green": "綠色",

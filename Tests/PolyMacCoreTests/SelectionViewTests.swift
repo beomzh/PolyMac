@@ -294,3 +294,21 @@ func shiftKeepsSidesEqual(key: String, code: UInt16) throws {
     let marks = capture.finish()
     #expect(marks.map(\.rect.size) == [CGSize(width: 80, height: 80), CGSize(width: 40, height: 40)])
 }
+
+@MainActor @Test func numberIsResizedAroundItsCenterAndNextOneMatches() throws {
+    let capture = try Capture()
+    capture.key("n", 45)
+    capture.click(NSPoint(x: 400, y: 400))
+    capture.drag(from: NSPoint(x: 416, y: 416), to: NSPoint(x: 433, y: 430)) // 방금 놓은 번호의 모서리
+    capture.click(NSPoint(x: 600, y: 400))
+    capture.click(NSPoint(x: 600, y: 400)) // 이미 있는 번호를 누르면 겹쳐 놓지 않고 고른다
+    var marks = capture.view.annotations
+    #expect(marks.map(\.number) == [1, 2])
+    #expect(marks.map(\.numberRadius) == [30, 30])
+    #expect(marks.first?.points.first == CGPoint(x: 100, y: 200))
+    capture.drag(from: NSPoint(x: 633, y: 433), to: NSPoint(x: 601, y: 401)) // 너무 작아지지 않는다
+    #expect(capture.view.annotations.last?.numberRadius == 8)
+    capture.key("z", 6, .command)
+    marks = capture.finish()
+    #expect(marks.last?.numberRadius == 30)
+}

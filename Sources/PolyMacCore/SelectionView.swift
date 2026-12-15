@@ -50,7 +50,7 @@ final class SelectionView: NSView {
     private var mouse: NSPoint?
     private var showsHex = false
     private var colorCopiedAt: Date?
-    private var annotations: [Annotation] = []
+    private(set) var annotations: [Annotation] = []
     private var drawing: Annotation?
     private var toolbar: AnnotationToolbar?
     private lazy var textEditor = AnnotationTextEditor(view: self, get: { [unowned self] in annotations }, set: { [unowned self] in annotations = $0 },
@@ -531,8 +531,8 @@ final class SelectionView: NSView {
                     return
                 }
                 textEditor.select(nil)
-                drawing = Annotation(tool: tool, start: local(p), color: toolbar?.color ?? .systemRed)
-                if tool == .number { drawing?.number = Annotation.nextNumber(after: annotations) }
+                let color = toolbar?.color ?? .systemRed
+                drawing = tool == .number ? .nextNumberMark(at: local(p), color: color, after: annotations) : Annotation(tool: tool, start: local(p), color: color)
                 drag = .annotating
                 return
             }
@@ -597,7 +597,7 @@ final class SelectionView: NSView {
             if let finished = drawing, finished.isMeaningful {
                 textEditor.willChange()
                 annotations.append(finished)
-                // 그린 상자·화살표는 바로 골라 둔다 — 색을 바꾸거나 손잡이로 크기를 고칠 수 있게
+                // 그린 상자·화살표·번호는 바로 골라 둔다 — 색을 바꾸거나 손잡이로 크기를 고칠 수 있게
                 if finished.staysSelected { textEditor.select(annotations.count - 1) }
             }
             drawing = nil

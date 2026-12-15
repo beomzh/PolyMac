@@ -570,7 +570,7 @@ extension Catalog {
         "Pen (P)": "ペン（P）",
         "Text (E) — click to type. Drag to move, corners to resize, double-click to edit, ⌫ to delete": "テキスト（E） — クリックで入力。ドラッグで移動、角でサイズ変更、ダブルクリックで編集、⌫ で削除",
         "Mosaic (M) — drag over what to hide. Drag to move, handles to resize, ⌫ to delete": "モザイク（M） — 隠したい部分をドラッグ。ドラッグして移動、ハンドルでサイズ変更、⌫ で削除",
-        "Number (N) — each click adds 1, 2, 3…": "番号（N） — クリックごとに 1, 2, 3… を追加",
+        "Number (N) — each click adds 1, 2, 3… Drag to move, corners to resize, ⌫ to delete": "番号（N） — クリックごとに 1, 2, 3… を追加。ドラッグして移動、角でサイズ変更、⌫ で削除",
         "Orange": "オレンジ",
         "Yellow": "イエロー",
         "Green": "グリーン",

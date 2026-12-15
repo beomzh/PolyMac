@@ -2,6 +2,12 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-15 15:49]
+- [Added] - Sources/PolyMacCore/AnnotationTextEditor.swift `numberResized`, Sources/PolyMacCore/Annotation.swift `numberRadius`, `nextNumberMark`: drag a corner to resize a number stamp around its center; the next number gets the same size
+- [Changed] - Sources/PolyMacCore/Annotation.swift `staysSelected`, `editsMarks`: a number you just placed stays selected, and clicking a number with the number tool selects it instead of stacking another
+- [Added] - Tests/PolyMacCoreTests/SelectionViewTests.swift: resizing numbers, the next size, undo
+- [Changed] - README.md, README.ko.md: document resizing numbers
+
 [2026-12-15 15:46]
 - [Added] - Sources/PolyMacCore/Annotation.swift `AnnotationTool.ellipse`, `squared`: an ellipse tool (`O`); hold ⇧ to draw a circle or a square
 - [Added] - Sources/PolyMacCore/AnnotationTextEditor.swift `hit`, `boxResized`: an ellipse is picked by its outline, then moved, resized, recolored and deleted like a rectangle; ⇧ on a corner handle keeps the sides equal

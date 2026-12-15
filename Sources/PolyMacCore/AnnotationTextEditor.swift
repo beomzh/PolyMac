@@ -29,6 +29,22 @@ extension Annotation {
         return result
     }
 
+    /// 번호 크기를 끌어 바꿀 수 있는 범위 (반지름, 포인트)
+    static let numberRadii: ClosedRange<CGFloat> = 8...100
+    /// 번호 동그라미와 고른 테두리 사이
+    static let numberPadding: CGFloat = 3
+
+    /// 번호의 모서리를 point로 끌었을 때. 가리키는 자리가 어긋나지 않게 가운데는 그대로 둔다.
+    func numberResized(to point: CGPoint) -> Annotation {
+        let radius = max(abs(point.x - points[0].x), abs(point.y - points[0].y)) - Self.numberPadding
+        var result = self
+        result.numberRadius = min(max(radius.rounded(), Self.numberRadii.lowerBound), Self.numberRadii.upperBound)
+        return result
+    }
+
+    /// 모서리 넷을 끌어 크기를 바꾸는 표시 (가로세로 비율은 그대로)
+    var resizesByCorner: Bool { tool == .text || tool == .number }
+
     /// 사각형·원·모자이크처럼 상자 모양인 표시
     public var isBox: Bool { tool == .rectangle || tool == .ellipse || tool == .mosaic }
 
@@ -53,7 +69,7 @@ extension Annotation {
 }
 
 /// 캡처·핀에서 같이 쓰는 표시 편집: 표시를 고르고, 옮기고, 색을 바꾸고, 지우고, 되돌린다.
-/// 글자(놓을 자리 미리 보기, 고쳐 쓰기)와 상자(사각형·원·모자이크)는 크기도 바꾼다.
+/// 글자(놓을 자리 미리 보기, 고쳐 쓰기)와 번호·상자(사각형·원·모자이크)는 크기도 바꾼다.
 /// 사각형·원은 테두리를, 화살표·펜은 선을, 모자이크·번호는 안쪽을 눌러 고른다.
 /// 좌표는 표시 좌표(annotation). 화면 좌표로 바꾸는 일과 표시 목록은 쓰는 쪽이 넘겨준다.
 @MainActor
@@ -206,11 +222,11 @@ public final class AnnotationTextEditor {
         annotations.indices.last { annotations[$0].tool == .text && AnnotationRenderer.textBounds(annotations[$0]).insetBy(dx: -4, dy: -4).contains(point) }
     }
 
-    /// tool 도구를 들고 있을 때 고를 수 있는 표시인지: 도구 없음 = 전부, 글자 도구 = 글자, 사각형·원·모자이크 도구 = 같은 종류
+    /// tool 도구를 들고 있을 때 고를 수 있는 표시인지: 도구 없음 = 전부, 글자 도구 = 글자, 사각형·원·모자이크·번호 도구 = 같은 종류
     static func editable(_ annotation: Annotation, with tool: AnnotationTool?) -> Bool {
         switch tool {
         case nil: return true
-        case .text?, .rectangle?, .ellipse?, .mosaic?: return annotation.tool == tool
+        case .text?, .rectangle?, .ellipse?, .mosaic?, .number?: return annotation.tool == tool
         default: return false
         }
     }
@@ -234,7 +250,7 @@ public final class AnnotationTextEditor {
             case .arrow, .pen:
                 return a.distanceToLine(point) <= a.lineWidth / 2 + tolerance
             case .number:
-                return hypot(point.x - a.points[0].x, point.y - a.points[0].y) <= AnnotationRenderer.numberRadius + 2
+                return hypot(point.x - a.points[0].x, point.y - a.points[0].y) <= a.numberRadius + 2
             }
         }
     }
@@ -298,7 +314,7 @@ public final class AnnotationTextEditor {
                 return .crosshair
             }
         }
-        if let box = selectedBox, selectedAnnotation?.tool == .text, let corner = Self.corner(of: box, at: point, tolerance: handleSize) {
+        if let box = selectedBox, selectedAnnotation?.resizesByCorner == true, let corner = Self.corner(of: box, at: point, tolerance: handleSize) {
             if #available(macOS 15.0, *) {
                 let position: NSCursor.FrameResizePosition
                 switch corner {
@@ -332,7 +348,7 @@ public final class AnnotationTextEditor {
                 begin(.resizeBox(get()[selected], handle))
                 return .grabbed
             }
-            if a.tool == .text, let box = selectedBox, let corner = Self.corner(of: box, at: point, tolerance: handleSize) {
+            if a.resizesByCorner, let box = selectedBox, let corner = Self.corner(of: box, at: point, tolerance: handleSize) {
                 begin(.resize(get()[selected], corner))
                 return .grabbed
             }
@@ -364,7 +380,7 @@ public final class AnnotationTextEditor {
             start.offset(dx: point.x - from.x, dy: point.y - from.y)
             annotations[selected] = start
         case .resize(let start, let corner):
-            annotations[selected] = start.textResized(from: corner, to: point)
+            annotations[selected] = start.tool == .number ? start.numberResized(to: point) : start.textResized(from: corner, to: point)
         case .resizeBox(let start, let handle):
             annotations[selected] = start.boxResized(from: handle, to: point, square: square)
         }
@@ -487,10 +503,10 @@ public final class AnnotationTextEditor {
         let points: [CGPoint]
         if annotation.isBox {
             points = BoxHandle.allCases.map { $0.point(in: box) }
-        } else if annotation.tool == .text {
+        } else if annotation.resizesByCorner {
             points = Corner.allCases.map { CGPoint(x: $0.isLeft ? box.minX : box.maxX, y: $0.isTop ? box.maxY : box.minY) }
         } else {
-            points = [] // 화살표·펜·번호는 크기를 바꾸지 않는다
+            points = [] // 화살표·펜은 크기를 바꾸지 않는다
         }
         for p in points {
             let handle = CGRect(x: p.x - size / 2, y: p.y - size / 2, width: size, height: size)
