@@ -19,6 +19,7 @@
 │   ├─ FinderModule    : ⌘X 리매핑, 지정 폴더 보내기                                 │
 │   ├─ ClipboardModule : 히스토리 저장·검색·고정 (암호화 JSON + 이미지 파일)         │
 │   ├─ NormalizeModule : FSEvents 감시 → NFD 파일명 NFC 변환, 클립보드 정규화        │
+│   ├─ KeyboardModule  : 키보드별 키 변경, UserKeyMapping 사용 (이벤트 탭 없음)      │
 │   └─ OrganizeModule  : 같은 FSEvents 이벤트 → 사용자 규칙 엔진 → 이동/태그/휴지통   │
 └───────────────────────────────────────────────────────────────────────────────────┘
         │ App Group (공유 설정)                 │ 열 때만 실행 (NSWorkspace.open)
@@ -161,6 +162,7 @@ polymac/
 │  ├─ ClipboardModule/
 │  ├─ NormalizeModule/        # NFD → NFC 변환 로직 (순수 함수 + 이름 변경)
 │  ├─ OrganizeModule/         # 규칙 모델(Codable), 규칙 엔진(순수 함수), 프리셋
+│  ├─ KeyboardModule/         # 키 목록, 키보드별 저장, UserKeyMapping 적용, MacBook 키보드 모양
 │  └─ UninstallerCore/        # 스캐너 로직 (UI 없는 순수 로직 → 테스트 용이)
 ├─ Tests/
 ├─ App/                       # (예정) Xcode 프로젝트: PolyMac.app, PolyMacFinderSync.appex, PolyMacUninstaller.app

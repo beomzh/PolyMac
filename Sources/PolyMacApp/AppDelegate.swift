@@ -2,6 +2,7 @@ import AppKit
 import CaptureModule
 import ClipboardModule
 import FinderModule
+import KeyboardModule
 import NormalizeModule
 import OCRModule
 import OrganizeModule
@@ -24,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Settin
     func applicationDidFinishLaunching(_ notification: Notification) {
         let modules: [any PolyMacModule.Type] = [
             WindowModule.self, CaptureModule.self, OCRModule.self, ClipboardModule.self,
-            FinderModule.self, NormalizeModule.self, OrganizeModule.self, UninstallerModule.self,
+            FinderModule.self, NormalizeModule.self, OrganizeModule.self, KeyboardModule.self, UninstallerModule.self,
         ]
         modules.forEach(registry.register)
 
@@ -75,14 +76,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, Settin
         Set(registry.descriptors.filter { registry.isActive($0.id) }.flatMap(\.permissions))
     }
 
-    /// Dock 아이콘을 누르거나, 실행 중에 Spotlight·Finder로 다시 열었을 때 — 열려 있는 창을 앞으로
     /// polymac://… (단축어 등) — 허용 여부와 동작은 URLActions가 판단한다
     func application(_ application: NSApplication, open urls: [URL]) {
         urls.forEach(URLActions.handle)
     }
 
+    /// Dock 아이콘을 누르거나, 실행 중에 Spotlight·Finder로 다시 열었을 때 — 열려 있는 창을 앞으로,
+    /// 창이 없으면 환경 설정을 연다 (메뉴바 앱이라 아무것도 안 뜨면 실행이 안 된 것처럼 보인다)
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        DockPresence.bringWindowsForward()
+        if !DockPresence.bringWindowsForward() { openSettings() }
         return false
     }
 

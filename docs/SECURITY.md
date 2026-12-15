@@ -27,6 +27,7 @@ PolyMac is built to **work entirely on your own Mac**. It bundles powerful capab
   - key events PolyMac sends itself are marked so its own tap doesn't intercept them again.
 
 - The global key monitor (`Esc` to cancel a capture or close a pin) is installed **only while capturing or while a pin is open**, and ignores every key except `Esc`.
+- Key remapping (`KeyboardModule`) **doesn't read key presses**: it sets the system's `UserKeyMapping` on each keyboard (the same method as `hidutil`) without opening the device. It restores the keys when turned off or on quit, leaves mappings set by other tools alone, and the system drops the mapping at restart.
 
 ## 2-1. Full-screen overlays
 - **Any window that covers the whole screen, such as capture area selection, must always offer a way out**: `Esc` regardless of focus, right-click, automatic cancel when the screen layout changes, and automatic cancel after 60 seconds.

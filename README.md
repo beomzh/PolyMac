@@ -57,6 +57,7 @@ Several apps = several menu bar icons, several permission prompts, shortcut conf
 | **Finder** | Real `⌘X` cut, open Terminal here, open in editor, copy path, send to a chosen folder | Resident (listens for events only) |
 | **Normalize** | **Automatically fixes decomposed (NFD) Korean filenames**, converts copied text to NFC, Windows-friendly zip | Resident (FSEvents watch only) |
 | **Organize** | Downloads auto-organize: build your own condition + action rules, turn each rule on or off | Resident (off by default) |
+| **Keyboard** | Change any key to another key, per keyboard, by clicking a picture of a MacBook keyboard (such as Caps Lock to switch input source) | Resident (off by default) |
 | **Uninstaller** | Shows app leftovers **by location, kind and confidence** and moves them to the Trash, finds **leftovers of apps already removed** | **Runs only while its window is open**, released when closed |
 
 Each module can be turned on or off in Settings, and modules that are off are not loaded into memory.
@@ -176,9 +177,11 @@ Copying something else after `⌘X` cancels the cut, and `⌘V` becomes a normal
 
 **Choose an editor app** — Settings › Finder Tools, or Menu bar PolyMac icon › Finder Tools › Editor app. Only installed apps are listed (Visual Studio Code, Cursor, Zed, Sublime Text, Nova, BBEdit, CotEditor, TextEdit). For an app not on the list, use **Choose Another App…**. At first, the first installed app in that order is used. Apps that can't open folders (CotEditor, TextEdit) get the files only, and PolyMac tells you how many folders were left out.
 
+**Opening PolyMac again** — if PolyMac is already running, opening it from Spotlight, Finder or Launchpad shows Settings, or brings its open windows to the front.
+
 **Closing PolyMac windows** — the shortcut settings and Uninstaller windows close with `Esc` or `⌘W`. `⌘Q` closes only the PolyMac window if one is open, and quits PolyMac only when no window is open (it does nothing during a capture).
 
-**Settings** — Menu bar PolyMac icon › **Settings…** (`⌘,`). There are seven tabs.
+**Settings** — Menu bar PolyMac icon › **Settings…** (`⌘,`). The main tabs:
 
 | Tab | Contents |
 |---|---|
@@ -188,6 +191,7 @@ Copying something else after `⌘X` cancels the cut, and `⌘V` becomes a normal
 | Finder Tools | Choose the apps for Open Terminal Here and Open in Editor (same setting as the menu's Finder Tools › Terminal app/Editor app). You can choose even while the feature is off |
 | Korean Filenames | Add, remove, or turn off folders checked for decomposed Korean names; restore the defaults (Downloads, Desktop) |
 | Auto-Organize | Downloads auto-organize rules (turn on, add, delete, drag to reorder, conditions and actions, export and import), watched folders, preview mode, wait time after downloads — takes effect only after **Save** (`⌘S`). You can edit while the feature is off |
+| Keyboard | Change keys on a picture of a MacBook keyboard, for all keyboards or one — applies immediately |
 | Shortcuts | See, change, and reset every shortcut |
 | Permissions | Status of each permission, the features that use it, and links to System Settings |
 
@@ -589,6 +593,19 @@ Values for paths and names: `{name}` file name · `{ext}` extension · `{kind}` 
 - You can **undo** any time from the log.
 - Below the rule list, **More › Export Rules…/Import Rules…** exchanges a JSON file with just the rules (watched folders and preview mode are left out). `organize.json` can be imported too.
 - Imported rules arrive **turned off**, and can be added after the current rules or replace them all. Check them, turn them on, and **Save** to apply. Files exported from a newer PolyMac version, files over 1 MB, and JSON that isn't a rules file are refused.
+
+### Key remapping — Keyboard (1.2.3)
+
+**Off by default.** Changes one key into another, for all keyboards or for one of them. No driver and no permission are needed.
+
+1. **Settings…** (`⌘,`) › **Keyboard** › turn on **Use key remapping**
+2. Choose **All keyboards** or one keyboard at the top right. A change for one keyboard wins over the change for all keyboards
+3. Click a key in the picture, then choose the new key from the menu or type its name (`F17`, `Home`, `Page Up`, or a HID key number such as `0x6C`)
+4. For a key that isn't in the picture, type its name in **Key not shown**
+
+- **Switch input source** (Korean/English) sends the function key set in System Settings › Keyboard › Keyboard Shortcuts › Input Sources. If none is set, the tab tells you how to set one.
+- Changes apply only while PolyMac is running. Turning the feature off or quitting PolyMac restores the keys.
+- One key to one key only. For key combinations or tap/hold actions, use Karabiner-Elements. Don't use both at once: Karabiner takes key input first.
 
 ### App Uninstaller — Uninstaller
 

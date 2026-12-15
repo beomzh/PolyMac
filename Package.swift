@@ -1,7 +1,7 @@
 // swift-tools-version: 5.9
 import PackageDescription
 
-let modules = ["WindowModule", "CaptureModule", "OCRModule", "FinderModule", "ClipboardModule", "NormalizeModule", "OrganizeModule", "UninstallerCore", "UninstallerModule"]
+let modules = ["WindowModule", "CaptureModule", "OCRModule", "FinderModule", "ClipboardModule", "NormalizeModule", "OrganizeModule", "KeyboardModule", "UninstallerCore", "UninstallerModule"]
 
 let package = Package(
     name: "PolyMac",
@@ -23,6 +23,7 @@ let package = Package(
         .testTarget(name: "ClipboardModuleTests", dependencies: ["ClipboardModule"]),
         .testTarget(name: "OCRModuleTests", dependencies: ["OCRModule"]),
         .testTarget(name: "WindowModuleTests", dependencies: ["WindowModule"]),
+        .testTarget(name: "KeyboardModuleTests", dependencies: ["KeyboardModule"]),
         .testTarget(name: "FinderModuleTests", dependencies: ["FinderModule"]),
         .testTarget(name: "CaptureModuleTests", dependencies: ["CaptureModule"]),
         .testTarget(name: "UninstallerCoreTests", dependencies: ["UninstallerCore", "PolyMacL10n"]),

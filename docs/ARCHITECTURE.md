@@ -19,6 +19,7 @@
 │   ├─ FinderModule    : ⌘X remapping, send to folder                                │
 │   ├─ ClipboardModule : history, search, pins (encrypted JSON + image files)        │
 │   ├─ NormalizeModule : FSEvents → NFD file names to NFC, clipboard cleanup         │
+│   ├─ KeyboardModule  : per-keyboard key changes via UserKeyMapping (no event tap)  │
 │   └─ OrganizeModule  : same FSEvents events → user rules → move / tag / trash      │
 └────────────────────────────────────────────────────────────────────────────────────┘
         │ App Group (shared settings)   │ runs only when opened (NSWorkspace.open)
@@ -161,6 +162,7 @@ polymac/
 │  ├─ ClipboardModule/
 │  ├─ NormalizeModule/        # NFD → NFC logic (pure functions + renaming)
 │  ├─ OrganizeModule/         # rule model (Codable), rule engine (pure functions), presets
+│  ├─ KeyboardModule/         # key catalog, per-keyboard map store, UserKeyMapping, MacBook layout data
 │  └─ UninstallerCore/        # scanner logic (pure logic without UI → easy to test)
 ├─ Tests/
 ├─ App/                       # (planned) Xcode project: PolyMac.app, PolyMacFinderSync.appex, PolyMacUninstaller.app
