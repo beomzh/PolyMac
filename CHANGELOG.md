@@ -2,6 +2,9 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-15 11:26]
+- [Changed] - CHANGELOG.md: record the second PR #56 (feat/keyboard-remap) push
+
 [2026-12-15 11:24]
 - [Fixed] - Sources/PolyMacApp/AppDelegate.swift `applicationShouldHandleReopen`: opening PolyMac from Spotlight, Finder or Launchpad while it runs did nothing when no window was open; it now opens Settings
 - [Changed] - README.md, README.ko.md: opening PolyMac again
