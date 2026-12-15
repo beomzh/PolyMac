@@ -2,6 +2,14 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+## 1.3.0 (2026-12-15)
+[2026-12-15 14:32]
+- [Changed] - CHANGELOG.md: record the PR #59 (chore/1.3.0-release-prep) push
+
+[2026-12-15 14:31]
+- [Changed] - VERSION: 1.3.0, released with the changes of 1.2.1 to 1.2.5 (key remapping, Settings redesign, color modes, Help search, App Uninstaller tab, first OCR fix)
+- [Changed] - README.md, README.ko.md, README.ja.md, README.zh-Hans.md, README.zh-Hant.md: current version 1.3.0
+
 [2026-12-15 14:19]
 - [Changed] - CHANGELOG.md: record the second PR #58 (feat/settings-redesign) push
 
