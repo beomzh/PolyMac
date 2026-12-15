@@ -609,7 +609,7 @@ Values for paths and names: `{name}` file name · `{ext}` extension · `{kind}` 
 
 ### App Uninstaller — Uninstaller
 
-Menu bar PolyMac icon › **Uninstall an App…** at the top (for leftovers of apps already removed, use the **Leftovers** tab at the top left of the window, or menu › App Uninstaller › Find Leftovers of Removed Apps…). Closing the window unloads it from memory.
+Menu bar PolyMac icon › **Uninstall an App…** at the top (also under **Settings…** › **App Uninstaller**; for leftovers of apps already removed, use the **Leftovers** tab at the top left of the window, or menu › App Uninstaller › Find Leftovers of Removed Apps…). Closing the window unloads it from memory.
 
 **Remove an installed app**
 1. Choose from the list on the left (searchable, including folders under `/Applications`) or drag an app onto the window

@@ -798,5 +798,12 @@ extension Catalog {
         "Open Keyboard Settings": "打开键盘设置",
         "Changes apply right away. Keys go back to normal when you turn this off or quit PolyMac. What you type is never read or stored. The picture is a MacBook keyboard; on other keyboards the change applies to the key with the same name.": "更改会立即生效。关闭此功能或退出 PolyMac 后，按键会恢复原状。不会读取或存储你输入的内容。图中是 MacBook 键盘；在其他键盘上，更改会应用于同名的键。",
         "Reset This Keyboard": "还原此键盘的所有更改",
+        "Use App Uninstaller": "使用应用卸载",
+        "You can also open it from 'Uninstall an App…' at the top of the PolyMac menu.": "也可以从 PolyMac 菜单最上方的“卸载应用…”打开。",
+        "Remove an app": "卸载应用",
+        "Finds the app's settings and caches and moves them to the Trash with it.": "查找应用的设置和缓存，与应用一起移到废纸篓。",
+        "Finds settings, caches and data left after an app was removed.": "查找删除应用后残留的设置、缓存和数据。",
+        "Find Leftovers…": "查找残留文件…",
+        "Only the items you select are moved to the Trash. These buttons don't remove anything by themselves.": "只会将你选择的项目移到废纸篓。点按这里的按钮不会直接删除任何内容。",
     ]
 }

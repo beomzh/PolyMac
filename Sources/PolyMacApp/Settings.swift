@@ -8,6 +8,7 @@ import OrganizeModule
 import PolyMacCore
 import ServiceManagement
 import SwiftUI
+import UninstallerModule
 import WindowModule
 
 /// 환경 설정 창이 앱에 부탁하는 일. AppDelegate가 맡는다.
@@ -19,6 +20,8 @@ protocol SettingsHost: AnyObject {
     func setEnabled(_ id: String, _ on: Bool) -> String?
     /// 언어를 바꾼 뒤 메뉴·단축키 이름·창 문구를 새 언어로 다시 만든다
     func languageChanged()
+    /// 앱 삭제 창을 연다. leftovers: 이미 지운 앱의 흔적 탭으로
+    func openUninstaller(leftovers: Bool)
 }
 
 /// 환경 설정 창 — 기능 · 언어 · 단축키 · 권한. 열 때만 만들고, 닫으면 내용을 버린다.
@@ -29,7 +32,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private var model: SettingsModel?
 
     enum Tab: String, CaseIterable, Identifiable {
-        case features, language, notifications, window, ocr, clipboard, finder, normalize, organize, keyboard, shortcuts, permissions
+        case features, language, notifications, window, ocr, clipboard, finder, normalize, organize, keyboard, uninstaller, shortcuts, permissions
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -43,6 +46,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             case .normalize: return L("한글 파일명", "Korean Filenames")
             case .organize: return L("자동 정리", "Auto-Organize")
             case .keyboard: return L("키보드", "Keyboard")
+            case .uninstaller: return L("앱 완전 삭제", "App Uninstaller")
             case .shortcuts: return L("단축키", "Shortcuts")
             case .permissions: return L("권한", "Permissions")
             }
@@ -59,6 +63,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             case .normalize: return "folder.badge.gearshape"
             case .organize: return "tray.full"
             case .keyboard: return "keyboard"
+            case .uninstaller: return "trash"
             case .shortcuts: return "command"
             case .permissions: return "lock.shield"
             }
@@ -197,6 +202,10 @@ final class SettingsModel: ObservableObject {
         refresh()
     }
 
+    func openUninstaller(leftovers: Bool) {
+        host?.openUninstaller(leftovers: leftovers)
+    }
+
     // MARK: 언어
 
     func setLanguage(_ language: AppLanguage) {
@@ -269,7 +278,7 @@ struct SettingsView: View {
     var body: some View {
         // 설정 창의 사이드바는 접지 않는다 — 접기 버튼이 있으면 접었을 때 툴바 오른쪽으로 옮겨 가 헷갈린다
         NavigationSplitView(columnVisibility: .constant(.all)) {
-            List(SettingsWindow.Tab.allCases, selection: Binding(get: { model.tab }, set: { if let t = $0 { model.tab = t } })) { tab in
+            List(SettingsWindow.Tab.allCases, selection: Binding(get: { model.tab }, set: { select($0) })) { tab in
                 Label(tab.title, systemImage: tab.symbol).tag(tab)
             }
             .navigationSplitViewColumnWidth(min: 150, ideal: 170, max: 220)
@@ -287,6 +296,7 @@ struct SettingsView: View {
                 case .normalize: NormalizePane()
                 case .organize: OrganizeRulesPane()
                 case .keyboard: KeyboardPane(settings: model)
+                case .uninstaller: UninstallerPane(model: model)
                 case .shortcuts: ShortcutSettingsView(model: model.shortcuts)
                 case .permissions: PermissionsPane(model: model)
                 }
@@ -300,6 +310,12 @@ struct SettingsView: View {
             }
         }
         .frame(minWidth: 640, minHeight: 460)
+    }
+
+    /// List는 화면을 갱신하는 도중에 선택을 알려 온다 — 그 자리에서 모델을 바꾸면 SwiftUI가 경고하므로 갱신이 끝난 뒤에
+    private func select(_ tab: SettingsWindow.Tab?) {
+        guard let tab, tab != model.tab else { return }
+        DispatchQueue.main.async { model.tab = tab }
     }
 }
 
@@ -347,6 +363,49 @@ private struct FeaturesPane: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// 조절할 옵션은 없다 — 설정에서 찾는 사람이 켜고, 앱 삭제 창을 바로 열 수 있게
+struct UninstallerPane: View {
+    @ObservedObject var model: SettingsModel
+
+    private var isOn: Bool { model.active.contains(UninstallerModule.descriptor.id) }
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(L("앱 완전 삭제 사용", "Use App Uninstaller"),
+                       isOn: Binding(get: { isOn }, set: { model.setEnabled(UninstallerModule.descriptor.id, $0) }))
+            } footer: {
+                Text(L("메뉴바 PolyMac 아이콘 맨 위의 '앱 완전 삭제…'에서도 열 수 있습니다.",
+                       "You can also open it from 'Uninstall an App…' at the top of the PolyMac menu."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                row(L("앱 지우기", "Remove an app"),
+                    L("앱과 남는 설정·캐시를 찾아 함께 휴지통으로 옮깁니다.", "Finds the app's settings and caches and moves them to the Trash with it."),
+                    button: L("앱 삭제 창 열기…", "Open Uninstaller…"), leftovers: false)
+                row(L("이미 지운 앱의 흔적", "Leftovers of removed apps"),
+                    L("앱은 지웠는데 남아 있는 설정·캐시·데이터를 찾습니다.", "Finds settings, caches and data left after an app was removed."),
+                    button: L("흔적 찾기…", "Find Leftovers…"), leftovers: true)
+            } footer: {
+                Text(L("고른 항목만 휴지통으로 옮깁니다. 여기서 버튼을 눌러도 바로 지워지지 않습니다.",
+                       "Only the items you select are moved to the Trash. These buttons don't remove anything by themselves."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .disabled(!isOn)
+        }
+        .formStyle(.grouped)
+    }
+
+    private func row(_ title: String, _ detail: String, button: String, leftovers: Bool) -> some View {
+        LabeledContent {
+            Button(button) { model.openUninstaller(leftovers: leftovers) }
+        } label: {
+            Text(title)
+            Text(detail)
+        }
     }
 }
 
