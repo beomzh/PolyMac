@@ -4,7 +4,7 @@ import Carbon.HIToolbox
 import PolyMacCore
 import os
 
-/// ⌘X 잘라내기용 키 이벤트 탭 (⌘X → ⌘C, 대기 중 ⌘V → ⌘⌥V).
+/// ⌘X 잘라내기용 키 이벤트 탭 (⌘X → ⌘C, 대기 중 ⌘V → 옮기기: 보통은 ⌥⌘V, 클라우드 폴더면 PolyMac이 직접).
 /// 누른 키는 버리고 바꿀 키를 새로 보낸다 — 지나가는 이벤트의 키 코드만 고쳐 쓰면 Finder가 원래 키로 받는 경우가 있다.
 ///
 /// 활성 이벤트 탭은 Mac 전체의 키 입력이 콜백을 거쳐 가므로, 콜백이 막히면 시스템 키 입력이 멈춘다.
@@ -27,11 +27,15 @@ final class FinderKeyTap: @unchecked Sendable {
     private let onCut: @Sendable (Int) -> Void
     /// 잘라내기가 끝났을 때 (true = 이동으로 붙여넣음, false = 취소·다른 복사·보통 붙여넣기). 탭 스레드에서 불린다.
     private let onCutEnd: @Sendable (Bool) -> Void
+    /// 잘라낸 파일을 붙여넣을 때 (클립보드의 파일들). 받는 쪽이 옮길 폴더를 보고 sendMoveKey()나 직접 옮기기를 고른다. 탭 스레드에서 불린다.
+    private let onMove: (@Sendable ([URL]) -> Void)?
     private let logger = Logger(subsystem: "dev.polymac", category: "finder")
 
-    init(onCut: @escaping @Sendable (Int) -> Void, onCutEnd: @escaping @Sendable (Bool) -> Void = { _ in }) {
+    init(onCut: @escaping @Sendable (Int) -> Void, onCutEnd: @escaping @Sendable (Bool) -> Void = { _ in },
+         onMove: (@Sendable ([URL]) -> Void)? = nil) {
         self.onCut = onCut
         self.onCutEnd = onCutEnd
+        self.onMove = onMove
         // Finder가 응답하지 않아도 키 입력을 0.25초 넘게 붙잡지 않는다 (기본값은 6초)
         AXUIElementSetMessagingTimeout(systemWide, 0.25)
     }
@@ -139,8 +143,13 @@ final class FinderKeyTap: @unchecked Sendable {
             // 잘라낸 뒤 클립보드가 Finder의 복사로 한 번만 바뀌었으면 "여기로 항목 이동"(⌥⌘V)
             let now = NSPasteboard.general.changeCount
             if let cutAt, now == cutAt + 1 {
-                send(kVK_ANSI_V, [.maskCommand, .maskAlternate])
-                logger.notice("paste in Finder: sent as move")
+                if let onMove {
+                    let files = NSPasteboard.general.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+                    logger.notice("paste in Finder: move \(files.count) item(s), checking the destination")
+                    onMove(files)
+                } else {
+                    sendMoveKey()
+                }
                 onCutEnd(true)
                 return nil
             } else if let cutAt {
@@ -158,6 +167,12 @@ final class FinderKeyTap: @unchecked Sendable {
             if wasCut { onCutEnd(false) }
         }
         return pass
+    }
+
+    /// Finder의 "여기로 항목 이동"(⌥⌘V). 어느 스레드에서 불러도 된다.
+    func sendMoveKey() {
+        send(kVK_ANSI_V, [.maskCommand, .maskAlternate])
+        logger.notice("paste in Finder: sent as move")
     }
 
     /// 키 한 번(누름·뗌)을 새로 보낸다. 이 탭 뒤쪽(annotated session)에 넣고 표식을 붙여 다시 가로채지 않는다.
