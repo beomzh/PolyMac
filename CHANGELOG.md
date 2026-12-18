@@ -2,6 +2,9 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-18 11:18]
+- [Changed] - GitHub: pushed `fix/cut-into-cloud-folders` and opened PR #63 (cut and paste with cloud folders, 1.3.4)
+
 [2026-12-18 11:14]
 - [Fixed] - Sources/FinderModule/CutMove.swift (new), Sources/FinderModule/FinderModule.swift `moveCut`: pasting cut files into or out of a cloud folder (Google Drive, OneDrive, Dropbox, iCloud Drive) did nothing, because Finder refuses Move Item Here (⌥⌘V) there with a beep; PolyMac now moves them itself, naming a clash "name (2)" instead of overwriting, and Finder still does local moves so ⌘Z works
 - [Changed] - Sources/FinderModule/FinderKeyTap.swift `sendMoveKey`: the paste key hands the cut files to the module, which checks Finder's insertion location first
