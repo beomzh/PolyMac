@@ -148,6 +148,7 @@ extension Catalog {
         "Open Terminal with: {0}": "用於打開終端的 App：{0}",
         "✂️ Cut — press ⌘V in the destination folder": "✂️ 已剪下 — 在目標資料夾中按 ⌘V",
         "Could not move {0} item(s) (moved {1})": "有 {0} 項無法移動（已移動 {1} 項）",
+        "This folder is read-only, so nothing was moved\nIn Google Drive, paste into My Drive or a shared drive": "此檔案夾為唯讀，未移動任何項目\n在 Google Drive 中，請貼到「我的雲端硬碟」或共用雲端硬碟中",
         "Already in this folder": "已在此檔案夾中",
         "✂️ Moved {0} item(s)": "✂️ 已移動 {0} 項",
         "Finder ⌘X cut is on": "Finder ⌘X 剪下已開啟",

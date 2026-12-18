@@ -212,6 +212,12 @@ public final class FinderModule: PolyMacModule {
                 self.keyTap?.sendMoveKey()
                 return
             }
+            // Google Drive 계정 폴더 맨 위처럼 넣을 수 없는 곳 (Finder도 경고음만 낸다)
+            guard FileManager.default.isWritableFile(atPath: folder.path) else {
+                self.context.logger.notice("cut move: destination is read-only, nothing moved")
+                self.context.toast(Self.readOnlyMessage, duration: 5)
+                return
+            }
             let plan = CutMove.plan(files, into: folder)
             self.context.logger.notice("cut move: cloud folder involved, moving \(plan.moves.count) item(s) directly (skipped \(plan.skipped))")
             let context = self.context
@@ -219,13 +225,15 @@ public final class FinderModule: PolyMacModule {
                 let outcome = CutMove.perform(plan)
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
-                        context.logger.notice("cut move: moved=\(outcome.moved) failed=\(outcome.failed) skipped=\(outcome.skipped)")
+                        context.logger.notice("cut move: moved=\(outcome.moved) failed=\(outcome.failed) skipped=\(outcome.skipped) error=\(outcome.firstErrorCode ?? "none", privacy: .public)")
                         context.toast(Self.moveMessage(outcome), duration: outcome.failed > 0 ? 5 : 2)
                     }
                 }
             }
         }
     }
+
+    static let readOnlyMessage = L("이 폴더에는 파일을 넣을 수 없습니다 (읽기 전용)\nGoogle Drive는 \"내 드라이브\"나 공유 드라이브 안의 폴더에 붙여넣으세요", "This folder is read-only, so nothing was moved\nIn Google Drive, paste into My Drive or a shared drive")
 
     static func moveMessage(_ outcome: CutMove.Outcome) -> String {
         if outcome.failed > 0 {

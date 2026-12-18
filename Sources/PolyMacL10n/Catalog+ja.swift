@@ -148,6 +148,7 @@ extension Catalog {
         "Open Terminal with: {0}": "ターミナルを開くアプリ: {0}",
         "✂️ Cut — press ⌘V in the destination folder": "✂️ カットしました — 移動先のフォルダで ⌘V を押してください",
         "Could not move {0} item(s) (moved {1})": "{0}個を移動できませんでした（移動済み {1}個）",
+        "This folder is read-only, so nothing was moved\nIn Google Drive, paste into My Drive or a shared drive": "このフォルダは読み取り専用のため、移動しませんでした\nGoogle Drive では「マイドライブ」または共有ドライブ内に貼り付けてください",
         "Already in this folder": "すでにこのフォルダにあります",
         "✂️ Moved {0} item(s)": "✂️ {0}個を移動しました",
         "Finder ⌘X cut is on": "Finder の ⌘X カットがオンです",

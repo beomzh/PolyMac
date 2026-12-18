@@ -21,6 +21,8 @@ enum CutMove {
         var skipped = 0
         /// 첫 번째 실패 이유 (알림에만 보이고 로그에는 남기지 않는다)
         var firstError: String?
+        /// 첫 번째 실패의 오류 코드 (예: NSCocoaErrorDomain 513 / POSIX 1). 이름이 없어 로그에 남겨도 된다.
+        var firstErrorCode: String?
     }
 
     /// 클라우드 저장소(File Provider: Google Drive, OneDrive, Dropbox 등, iCloud Drive) 안인지
@@ -75,6 +77,9 @@ enum CutMove {
                 outcome.failed += 1
                 if outcome.firstError == nil {
                     outcome.firstError = error.localizedDescription
+                    let ns = error as NSError
+                    let underlying = (ns.userInfo[NSUnderlyingErrorKey] as? NSError).map { " / \($0.domain) \($0.code)" } ?? ""
+                    outcome.firstErrorCode = "\(ns.domain) \(ns.code)\(underlying)"
                 }
             }
         }

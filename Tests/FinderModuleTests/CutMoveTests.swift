@@ -48,3 +48,7 @@ private let home = URL(fileURLWithPath: "/Users/test")
     #expect(FinderModule.moveMessage(CutMove.Outcome(moved: 1, failed: 2, firstError: "denied")).contains("denied"))
     #expect(FinderModule.moveMessage(CutMove.Outcome(skipped: 1)) != FinderModule.moveMessage(CutMove.Outcome(moved: 1)))
 }
+
+@MainActor @Test func readOnlyMessageNamesMyDrive() {
+    #expect(FinderModule.readOnlyMessage.contains("Drive"))
+}
