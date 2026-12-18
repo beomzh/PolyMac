@@ -164,7 +164,7 @@ Right-click › **Select Text** lets you drag over text on the pin to pick part 
 - **Long text (logs and so on) is kept in full**: over 64 KB, the whole text is stored in a separate file and the list keeps only the beginning. Copying puts the whole text back, and the preview shows up to the first 200 KB. Up to 20 MB per item
 - It doesn't take focus from the app you were using, so choosing with `⇧↩︎` pastes straight into that app
 
-**About cutting in Finder** — macOS Finder has no file cut. Selecting files and pressing `⌘X` does nothing (Edit › Cut is disabled); it only cuts text while you edit a name. The built-in way to move is `⌘C` → `⌥⌘V` in the destination folder. Inside Finder only, PolyMac sends `⌘C` for `⌘X`, and `⌥⌘V` for the following `⌘V`. Both keys can be changed or turned off in the shortcut settings.
+**About cutting in Finder** — macOS Finder has no file cut. Selecting files and pressing `⌘X` does nothing (Edit › Cut is disabled); it only cuts text while you edit a name. The built-in way to move is `⌘C` → `⌥⌘V` in the destination folder. Inside Finder only, PolyMac sends `⌘C` for `⌘X`, and `⌥⌘V` for the following `⌘V`. Finder, however, refuses `⌥⌘V` with a beep when a cloud folder such as Google Drive, OneDrive, Dropbox or iCloud Drive is involved. Then PolyMac moves the items itself (like `mv`) and tells you how many it moved. A name that already exists is not overwritten but becomes "name (2)", and such a move cannot be undone with `⌘Z`. The top of a Google Drive account folder is read-only; paste into My Drive or a shared drive inside it. Both keys can be changed or turned off in the shortcut settings.
 
 Steps:
 1. In Finder, click files or folders to **select** them (not while a name is being edited — then it cuts text)
@@ -526,8 +526,8 @@ Matches Spectacle's default shortcuts, so moving over feels the same.
 - After `⌘X`, **"✂️ n item(s) cut — press ⌘V in the destination folder"** stays at the bottom of the screen until you move them (shown only while Finder is in front). It disappears after the move.
   - Cancel: the ⓧ button on the indicator, copying something else, or just `⌘C`. The files stay put and `⌘V` makes a copy.
   - If the indicator bothers you, turn off **Show Pending Cut at Bottom of Screen** in Settings › Finder Tools or menu › Finder Tools to get only a brief notice as before.
-  - From the clipboard, it reads only the number of files, never their names.
-- Finder does the actual move, so **`⌘Z` undo**, the name conflict dialog and the progress display all work as usual.
+  - The indicator reads only the number of files from the clipboard. When you paste, PolyMac reads where the files are in order to move them, but does not log or keep it.
+- Usually Finder does the actual move, so **`⌘Z` undo**, the name conflict dialog and the progress display all work as usual. When a cloud folder such as Google Drive is involved, Finder refuses the move and PolyMac moves the items itself; then `⌘Z` does not work and a clashing name becomes "name (2)".
 - `⌘X` while editing a file name cuts text as usual.
 - For detailed steps and what to check when it doesn't work, see the Finder cut section in "Try it now" above.
 

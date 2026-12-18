@@ -45,7 +45,7 @@ PolyMac is built to **work entirely on your own Mac**. It bundles powerful capab
 - Size limit per item: text 20 MB (over 64 KB goes to a separate file), images 30 MB.
 - "Pause Recording" and "Clear History (keeps pinned)" menu items are provided.
 - **The clipboard is rewritten in only one place** — when Korean filename fix (Normalize) joins decomposed Korean letters back into composed syllables. It only changes how letters are combined (not a full NFC pass), and leaves concealed or transient items and Finder file copies alone. If another app copied something new in the meantime, it doesn't overwrite it. The contents are never stored or logged.
-- The Finder cut pending indicator only looks at the clipboard change count and the **number** of files (it doesn't read names).
+- The Finder cut pending indicator only looks at the clipboard change count and the **number** of files (it doesn't read names). When you paste, PolyMac reads the file locations to see whether a cloud folder is involved, logs only the count and keeps nothing.
 
 ## 4. File operations (Korean filename fix · auto-organize · cut · app uninstall)
 - **No permanent deletion** — every delete goes to the Trash (`FileManager.trashItem`).
@@ -53,7 +53,7 @@ PolyMac is built to **work entirely on your own Mac**. It bundles powerful capab
 - File name and domain values inserted into templates have `/`, `:` and `..` replaced, so **paths can't escape** (RuleEngine.render).
 - The result of a rename action must be a **single-level file name**, and the executor resolves the move destination with `realpath` and checks that it is under the user's home.
 - **Symbolic links pointing outside the watched folder are not followed**.
-- Every operation leaves a record (log + undo list).
+- Every operation leaves a record (log + undo list). Exception: when Finder refuses a cut-and-paste into or out of a cloud folder and PolyMac moves the items itself, it logs only the counts and there is no undo.
 
 ## 5. Administrator privileges (Uninstaller)
 - **No resident privilege escalation helper (PrivilegedHelperTool / SMJobBless) is installed.** Full Disk Access is not required either.

@@ -74,7 +74,7 @@ macOS today: `⌘C` then `⌘⌥V` does "move", but ① you can't see what was c
 - **Approach A — key remapping (recommended)**: with a `CGEventTap`, only while Finder is frontmost
   - `⌘X` → send `⌘C` instead, record the "cut pending" state + show the pending files in a HUD
   - `⌘V` while pending → send `⌘⌥V` instead
-  - **Advantage**: Finder does the actual move, so **Finder's `⌘Z` undo, conflict dialogs and progress display all keep working**.
+  - **Advantage**: Finder does the actual move, so **Finder's `⌘Z` undo, conflict dialogs and progress display all keep working**. Finder refuses `⌥⌘V` when a cloud (File Provider) folder is involved, so only then PolyMac moves the items itself (`CutMove`).
 - **Pitfall**: `⌘X` must not be touched while a file name is being edited (a text field has focus) → check through AX whether the focused element's role is `AXTextField` and pass it through.
 - **"Send to folder"**: register a list of favorite folders → move or copy the selected files instantly with a shortcut or menu. The selection is fetched through Apple Events (`tell application "Finder" to get selection`) → needs the **Automation (Apple Events) permission**.
 

@@ -168,6 +168,10 @@ public final class FinderModule: PolyMacModule {
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self?.cutHUD.end() }
             }
+        }, onMove: { [weak self] files in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self?.moveCut(files) }
+            }
         })
         cutHUD.onCancel = { [weak tap] in tap?.cancelCut() }
         guard tap.start() else {
@@ -187,6 +191,59 @@ public final class FinderModule: PolyMacModule {
             tap?.setFinderFrontmost(finder)
             MainActor.assumeIsolated { self?.cutHUD.setFinderFront(finder) }
         }
+    }
+
+    /// 붙여넣을 폴더(Finder의 insertion location: 맨 앞 창, 창이 없거나 바탕화면을 골랐으면 바탕화면)를 보고 옮긴다.
+    /// 클라우드 폴더가 끼면 Finder가 ⌥⌘V를 거부하므로 직접 옮기고, 아니면 ⌘Z로 되돌릴 수 있는 Finder의 이동을 쓴다.
+    private func moveCut(_ files: [URL]) {
+        let script = """
+        tell application "Finder" to return POSIX path of (insertion location as alias)
+        """
+        runAppleScript(script, failureToast: false) { [weak self] path in
+            guard let self else { return }
+            guard let path, !path.isEmpty, !files.isEmpty else {
+                // 폴더를 알 수 없으면 전처럼 Finder에 맡긴다
+                self.context.logger.notice("cut move: destination unknown, left to Finder")
+                self.keyTap?.sendMoveKey()
+                return
+            }
+            let folder = URL(fileURLWithPath: path, isDirectory: true)
+            guard CutMove.needsOwnMove(files, into: folder) else {
+                self.keyTap?.sendMoveKey()
+                return
+            }
+            // Google Drive 계정 폴더 맨 위처럼 넣을 수 없는 곳 (Finder도 경고음만 낸다)
+            guard FileManager.default.isWritableFile(atPath: folder.path) else {
+                self.context.logger.notice("cut move: destination is read-only, nothing moved")
+                self.context.toast(Self.readOnlyMessage, duration: 5)
+                return
+            }
+            let plan = CutMove.plan(files, into: folder)
+            self.context.logger.notice("cut move: cloud folder involved, moving \(plan.moves.count) item(s) directly (skipped \(plan.skipped))")
+            let context = self.context
+            DispatchQueue.global(qos: .userInitiated).async {
+                let outcome = CutMove.perform(plan)
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        context.logger.notice("cut move: moved=\(outcome.moved) failed=\(outcome.failed) skipped=\(outcome.skipped) error=\(outcome.firstErrorCode ?? "none", privacy: .public)")
+                        context.toast(Self.moveMessage(outcome), duration: outcome.failed > 0 ? 5 : 2)
+                    }
+                }
+            }
+        }
+    }
+
+    static let readOnlyMessage = L("이 폴더에는 파일을 넣을 수 없습니다 (읽기 전용)\nGoogle Drive는 \"내 드라이브\"나 공유 드라이브 안의 폴더에 붙여넣으세요", "This folder is read-only, so nothing was moved\nIn Google Drive, paste into My Drive or a shared drive")
+
+    static func moveMessage(_ outcome: CutMove.Outcome) -> String {
+        if outcome.failed > 0 {
+            let reason = outcome.firstError.map { "\n\($0)" } ?? ""
+            return L("\(outcome.failed)개를 옮기지 못했습니다 (옮김 \(outcome.moved)개)", "Could not move \(outcome.failed) item(s) (moved \(outcome.moved))") + reason
+        }
+        if outcome.moved == 0 {
+            return L("이미 이 폴더에 있습니다", "Already in this folder")
+        }
+        return L("✂️ \(outcome.moved)개를 옮겼습니다", "✂️ Moved \(outcome.moved) item(s)")
     }
 
     /// 손쉬운 사용 권한 변경 알림은 오지 않는 경우가 있어, 탭이 없을 때만 2초마다 확인한다.
@@ -277,7 +334,7 @@ public final class FinderModule: PolyMacModule {
 
     /// Finder가 응답하지 않거나 자동화 권한 확인 창이 떠 있어도 PolyMac이 멈추지 않도록
     /// osascript를 백그라운드에서 실행하고, 오래 걸리면 끊는다.
-    private func runAppleScript(_ source: String, completion: @escaping @MainActor (String?) -> Void) {
+    private func runAppleScript(_ source: String, failureToast: Bool = true, completion: @escaping @MainActor (String?) -> Void) {
         let logger = context.logger
         let context = context
         DispatchQueue.global(qos: .userInitiated).async {
@@ -312,7 +369,7 @@ public final class FinderModule: PolyMacModule {
                         if errorText.contains("-1743") {
                             context.toast(L("Finder 제어 권한이 필요합니다\n시스템 설정 › 개인정보 보호 및 보안 › 자동화", "PolyMac needs permission to control Finder\nSystem Settings › Privacy & Security › Automation"), duration: 4)
                             Permissions.openSettings(for: .automationFinder)
-                        } else {
+                        } else if failureToast {
                             context.toast(L("Finder 경로를 가져오지 못했습니다", "Could not get the Finder path"))
                         }
                         completion(nil)

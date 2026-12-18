@@ -62,7 +62,9 @@ public enum Toast {
             l.textColor = color
             l.alignment = alignment
             l.maximumNumberOfLines = lines
-            l.lineBreakMode = .byTruncatingTail
+            // 줄임표(.byTruncatingTail)를 쓰면 높이를 한 줄로 재서 두 줄째부터 잘린다. 줄바꿈하고 마지막 줄만 줄인다.
+            l.lineBreakMode = .byWordWrapping
+            l.cell?.truncatesLastVisibleLine = true
             l.preferredMaxLayoutWidth = maxWidth
             return l
         }
@@ -92,14 +94,21 @@ public enum Toast {
         }
 
         // 위에서부터 제목 → 보조 설명 → 내용 상자 → 단추. 폭은 가장 넓은 줄에 맞춘다.
-        let titleSize = title.fittingSize
-        let subtitleSize = subtitle?.fittingSize ?? .zero
-        let bodySize = body?.fittingSize ?? .zero
+        var titleSize = title.fittingSize
+        var subtitleSize = subtitle?.fittingSize ?? .zero
+        var bodySize = body?.fittingSize ?? .zero
         let buttonGap: CGFloat = 4
         let buttonHeight = buttons.map(\.frame.height).max() ?? 0
         let buttonsHeight = buttons.isEmpty ? 0 : buttonHeight * CGFloat(buttons.count) + buttonGap * CGFloat(buttons.count - 1)
         let width = min(max(titleSize.width, subtitleSize.width, body == nil ? 0 : bodySize.width + contentInset * 2,
                             buttons.map(\.frame.width).max() ?? 0, 120), maxWidth)
+        // 실제로 놓일 폭에서 줄바꿈한 높이를 다시 잰다 (폭이 최대 폭으로 줄면 줄 수가 늘 수 있다)
+        func wrappedHeight(_ l: NSTextField, _ w: CGFloat) -> CGFloat {
+            ceil(l.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: w, height: 10_000)).height ?? l.fittingSize.height)
+        }
+        titleSize.height = wrappedHeight(title, width)
+        if let subtitle { subtitleSize.height = wrappedHeight(subtitle, width) }
+        if let body { bodySize.height = wrappedHeight(body, width - contentInset * 2) }
         let gap: CGFloat = 4, sectionGap: CGFloat = 8
         let boxHeight = body == nil ? 0 : bodySize.height + contentInset * 2
         var height = titleSize.height

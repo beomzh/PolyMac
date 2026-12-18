@@ -2,6 +2,24 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-18 12:15]
+- [Fixed] - Sources/PolyMacCore/Toast.swift `show`: notices that wrap to a second line were cut off, because tail truncation made the label measure one line; labels now wrap, truncate only the last allowed line, and are measured at the width they are placed
+- [Added] - Tests/PolyMacCoreTests/ToastLayoutTests.swift: a two-line notice at 240pt shows every line
+
+[2026-12-18 12:10]
+- [Fixed] - Sources/FinderModule/FinderModule.swift `moveCut`, `readOnlyMessage`: pasting at the top of a Google Drive account folder, which is read-only, now says so and points to My Drive instead of a bare "could not move"
+- [Changed] - Sources/FinderModule/CutMove.swift `Outcome.firstErrorCode`: log the error domain and code of a failed move (no file names)
+- [Changed] - README.md, README.ko.md, Sources/PolyMacL10n: document the read-only Drive root, translations
+
+[2026-12-18 11:18]
+- [Changed] - GitHub: pushed `fix/cut-into-cloud-folders` and opened PR #63 (cut and paste with cloud folders, 1.3.4)
+
+[2026-12-18 11:14]
+- [Fixed] - Sources/FinderModule/CutMove.swift (new), Sources/FinderModule/FinderModule.swift `moveCut`: pasting cut files into or out of a cloud folder (Google Drive, OneDrive, Dropbox, iCloud Drive) did nothing, because Finder refuses Move Item Here (⌥⌘V) there with a beep; PolyMac now moves them itself, naming a clash "name (2)" instead of overwriting, and Finder still does local moves so ⌘Z works
+- [Changed] - Sources/FinderModule/FinderKeyTap.swift `sendMoveKey`: the paste key hands the cut files to the module, which checks Finder's insertion location first
+- [Added] - Tests/FinderModuleTests/CutMoveTests.swift: cloud detection, name clashes, moving like mv, messages
+- [Changed] - README.md, README.ko.md, docs/CONCEPT.md, docs/CONCEPT.ko.md, docs/SECURITY.md, docs/SECURITY.ko.md, VERSION: document cloud folders and that paste reads file locations without logging them, 1.3.4
+
 [2026-12-15 16:14]
 - [Changed] - GitHub: pushed `feat/text-styles` and opened PR #62 (text styles, ellipses, number and arrow resizing, WASD, 1.3.3)
 
