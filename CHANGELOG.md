@@ -2,6 +2,10 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-18 12:15]
+- [Fixed] - Sources/PolyMacCore/Toast.swift `show`: notices that wrap to a second line were cut off, because tail truncation made the label measure one line; labels now wrap, truncate only the last allowed line, and are measured at the width they are placed
+- [Added] - Tests/PolyMacCoreTests/ToastLayoutTests.swift: a two-line notice at 240pt shows every line
+
 [2026-12-18 12:10]
 - [Fixed] - Sources/FinderModule/FinderModule.swift `moveCut`, `readOnlyMessage`: pasting at the top of a Google Drive account folder, which is read-only, now says so and points to My Drive instead of a bare "could not move"
 - [Changed] - Sources/FinderModule/CutMove.swift `Outcome.firstErrorCode`: log the error domain and code of a failed move (no file names)
