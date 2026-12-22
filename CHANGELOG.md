@@ -2,6 +2,19 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-22 10:30]
+- [Added] - Tests/FinderModuleTests/UndoMoveTests.swift: press the real Undo button and menu item in a temporary folder, and check the same move cannot be undone twice
+- [Changed] - Sources/FinderModule/FinderModule.swift `moveDirectly`: split out of `moveCut` so the move and its notice can be tested without Finder or a cloud folder
+
+[2026-12-22 10:29]
+- [Changed] - GitHub: pushed `feat/undo-cloud-moves` and opened PR #64 (undo for cloud moves, 1.3.5)
+
+[2026-12-22 10:26]
+- [Added] - Sources/FinderModule/FinderModule.swift `undo`, `undoLastMove`: an Undo button on the notice and a menu item put back files PolyMac moved into or out of a cloud folder, since Finder's ⌘Z does not know about them
+- [Added] - Sources/FinderModule/CutMove.swift `undoPlan`, `stillUndoable`: restore original names without overwriting, and keep items that failed so undo can be retried
+- [Added] - Tests/FinderModuleTests/CutMoveTests.swift: undo with name clashes, deleted items and retries
+- [Changed] - README.md, README.ko.md, docs/SECURITY.md, docs/SECURITY.ko.md, Sources/PolyMacL10n, VERSION: document undo, translations, 1.3.5
+
 [2026-12-18 12:15]
 - [Fixed] - Sources/PolyMacCore/Toast.swift `show`: notices that wrap to a second line were cut off, because tail truncation made the label measure one line; labels now wrap, truncate only the last allowed line, and are measured at the width they are placed
 - [Added] - Tests/PolyMacCoreTests/ToastLayoutTests.swift: a two-line notice at 240pt shows every line

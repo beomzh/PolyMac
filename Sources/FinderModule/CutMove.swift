@@ -19,6 +19,8 @@ enum CutMove {
         var moved = 0
         var failed = 0
         var skipped = 0
+        /// 실제로 옮긴 것 (되돌리기용)
+        var done: [Move] = []
         /// 첫 번째 실패 이유 (알림에만 보이고 로그에는 남기지 않는다)
         var firstError: String?
         /// 첫 번째 실패의 오류 코드 (예: NSCocoaErrorDomain 513 / POSIX 1). 이름이 없어 로그에 남겨도 된다.
@@ -50,20 +52,42 @@ enum CutMove {
                 plan.skipped += 1
                 continue
             }
-            let name = source.lastPathComponent
-            let ext = source.pathExtension
-            let base = ext.isEmpty ? name : String(name.dropLast(ext.count + 1))
-            var candidate = target.appendingPathComponent(name)
-            var number = 2
-            while exists(candidate) || taken.contains(candidate.path) {
-                let numbered = "\(base) (\(number))" + (ext.isEmpty ? "" : ".\(ext)")
-                candidate = target.appendingPathComponent(numbered)
-                number += 1
-            }
+            let candidate = freeURL(source.lastPathComponent, in: target) { exists($0) || taken.contains($0.path) }
             taken.insert(candidate.path)
             plan.moves.append(Move(from: source, to: candidate))
         }
         return plan
+    }
+
+    /// folder 안에서 비어 있는 이름. 차 있으면 "이름 (2).확장자"부터 센다.
+    private static func freeURL(_ name: String, in folder: URL, taken: (URL) -> Bool) -> URL {
+        let ext = (name as NSString).pathExtension
+        let base = ext.isEmpty ? name : String(name.dropLast(ext.count + 1))
+        var candidate = folder.appendingPathComponent(name)
+        var number = 2
+        while taken(candidate) {
+            candidate = folder.appendingPathComponent("\(base) (\(number))" + (ext.isEmpty ? "" : ".\(ext)"))
+            number += 1
+        }
+        return candidate
+    }
+
+    /// 옮긴 것을 원래 폴더로 되돌리는 계획. 원래 자리에 그새 다른 파일이 생겼으면 덮어쓰지 않고 "이름 (2)"로.
+    static func undoPlan(_ done: [Move], exists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }) -> Plan {
+        var plan = Plan()
+        var taken = Set<String>()
+        for move in done {
+            let back = freeURL(move.from.lastPathComponent, in: move.from.deletingLastPathComponent()) { exists($0) || taken.contains($0.path) }
+            taken.insert(back.path)
+            plan.moves.append(Move(from: move.to, to: back))
+        }
+        return plan
+    }
+
+    /// 되돌리지 못했지만 옮긴 자리에 아직 있어 다시 해 볼 수 있는 것
+    static func stillUndoable(_ done: [Move], after undo: Outcome, exists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }) -> [Move] {
+        let restored = Set(undo.done.map(\.from.path))
+        return done.filter { !restored.contains($0.to.path) && exists($0.to) }
     }
 
     /// 계획대로 옮긴다. 다른 디스크로 옮기면 복사 후 지우므로 오래 걸릴 수 있어 메인 스레드에서 부르지 않는다.
@@ -73,6 +97,7 @@ enum CutMove {
             do {
                 try fileManager.moveItem(at: move.from, to: move.to)
                 outcome.moved += 1
+                outcome.done.append(move)
             } catch {
                 outcome.failed += 1
                 if outcome.firstError == nil {

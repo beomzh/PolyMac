@@ -52,3 +52,32 @@ private let home = URL(fileURLWithPath: "/Users/test")
 @MainActor @Test func readOnlyMessageNamesMyDrive() {
     #expect(FinderModule.readOnlyMessage.contains("Drive"))
 }
+
+@Test func undoPutsFilesBackWithoutOverwriting() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("polymac-undo-\(UUID().uuidString)")
+    let src = root.appendingPathComponent("src"), dst = root.appendingPathComponent("dst")
+    for folder in [src, dst] { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+    defer { try? FileManager.default.removeItem(at: root) }
+    func write(_ text: String, _ url: URL) throws { try Data(text.utf8).write(to: url) }
+    func read(_ url: URL) throws -> String { try String(contentsOf: url, encoding: .utf8) }
+    for name in ["a.txt", "b.txt", "c.txt"] { try write(name, src.appendingPathComponent(name)) }
+    try write("old", dst.appendingPathComponent("a.txt")) // a는 "a (2).txt"로 옮겨진다
+    let moved = CutMove.perform(CutMove.plan(["a.txt", "b.txt", "c.txt"].map { src.appendingPathComponent($0) }, into: dst))
+    #expect(moved.done.count == 3)
+
+    try write("new", src.appendingPathComponent("b.txt")) // 원래 자리에 새 파일이 생김
+    try FileManager.default.removeItem(at: dst.appendingPathComponent("c.txt")) // 옮긴 뒤 지움
+    let undo = CutMove.perform(CutMove.undoPlan(moved.done))
+    #expect(undo.moved == 2 && undo.failed == 1)
+    #expect(try read(src.appendingPathComponent("a.txt")) == "a.txt") // 원래 이름으로
+    #expect(try read(src.appendingPathComponent("b.txt")) == "new")
+    #expect(try read(src.appendingPathComponent("b (2).txt")) == "b.txt")
+    #expect(try read(dst.appendingPathComponent("a.txt")) == "old")
+    #expect(CutMove.stillUndoable(moved.done, after: undo).isEmpty) // 지운 파일은 다시 권하지 않는다
+}
+
+@Test func failedUndoCanBeRetried() {
+    let moves = ["a", "b"].map { CutMove.Move(from: URL(fileURLWithPath: "/src/\($0)"), to: URL(fileURLWithPath: "/dst/\($0)")) }
+    let undo = CutMove.Outcome(moved: 1, failed: 1, done: [CutMove.Move(from: moves[0].to, to: moves[0].from)])
+    #expect(CutMove.stillUndoable(moves, after: undo) { _ in true } == [moves[1]])
+}
