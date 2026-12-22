@@ -20,6 +20,8 @@ public final class FinderModule: PolyMacModule {
     private var cutCombo: KeyCombo?
     private let cutHUD = CutHUD()
     private var pasteCombo: KeyCombo?
+    /// 마지막으로 직접 옮긴 것 — Finder의 ⌘Z가 닿지 않아 여기서 되돌린다. 메모리에만 두고 저장하지 않는다.
+    private var lastMoves: [CutMove.Move] = []
     private var defaultsObserver: NSObjectProtocol?
 
     public init(context: ModuleContext) {
@@ -95,7 +97,13 @@ public final class FinderModule: PolyMacModule {
         let hud = NSMenuItem(title: L("잘라낸 동안 화면 아래에 표시", "Show Pending Cut at Bottom of Screen"), action: #selector(toggleCutHUD), keyEquivalent: "")
         hud.target = self
         hud.state = CutHUD.isEnabled ? .on : .off
-        return [status, hud, terminalItem, editorMenuItem()]
+        var items = [status, hud, terminalItem, editorMenuItem()]
+        if !lastMoves.isEmpty {
+            let undo = NSMenuItem(title: L("클라우드로 옮긴 파일 되돌리기 (\(lastMoves.count))", "Undo Last Cloud Move (\(lastMoves.count))"), action: #selector(undoLastMove), keyEquivalent: "")
+            undo.target = self
+            items.insert(undo, at: 1)
+        }
+        return items
     }
 
     private func editorMenuItem() -> NSMenuItem {
@@ -220,17 +228,46 @@ public final class FinderModule: PolyMacModule {
             }
             let plan = CutMove.plan(files, into: folder)
             self.context.logger.notice("cut move: cloud folder involved, moving \(plan.moves.count) item(s) directly (skipped \(plan.skipped))")
-            let context = self.context
             DispatchQueue.global(qos: .userInitiated).async {
                 let outcome = CutMove.perform(plan)
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
-                        context.logger.notice("cut move: moved=\(outcome.moved) failed=\(outcome.failed) skipped=\(outcome.skipped) error=\(outcome.firstErrorCode ?? "none", privacy: .public)")
-                        context.toast(Self.moveMessage(outcome), duration: outcome.failed > 0 ? 5 : 2)
+                        self.context.logger.notice("cut move: moved=\(outcome.moved) failed=\(outcome.failed) skipped=\(outcome.skipped) error=\(outcome.firstErrorCode ?? "none", privacy: .public)")
+                        if !outcome.done.isEmpty { self.lastMoves = outcome.done }
+                        // 단추가 있으면 알림이 6초 이상 떠 있다. 놓쳐도 메뉴에서 되돌릴 수 있다.
+                        let moves = outcome.done
+                        let undo = Toast.Action(L("되돌리기", "Undo")) { self.undo(moves) }
+                        Toast.show(Self.moveMessage(outcome), duration: outcome.failed > 0 ? 5 : 2, actions: moves.isEmpty ? [] : [undo])
                     }
                 }
             }
         }
+    }
+
+    @objc private func undoLastMove() { undo(lastMoves) }
+
+    /// 직접 옮긴 것을 원래 폴더로 되돌린다. 알림 단추와 메뉴에서 같은 이동을 두 번 되돌리지 않게 시작할 때 비운다.
+    private func undo(_ moves: [CutMove.Move]) {
+        guard !moves.isEmpty, moves == lastMoves else { return }
+        lastMoves = []
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let outcome = CutMove.perform(CutMove.undoPlan(moves))
+            let left = CutMove.stillUndoable(moves, after: outcome)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.context.logger.notice("cut move undo: restored=\(outcome.moved) failed=\(outcome.failed) error=\(outcome.firstErrorCode ?? "none", privacy: .public)")
+                    if self.lastMoves.isEmpty { self.lastMoves = left }
+                    self.context.toast(Self.undoMessage(outcome), duration: outcome.failed > 0 ? 5 : 2)
+                }
+            }
+        }
+    }
+
+    static func undoMessage(_ outcome: CutMove.Outcome) -> String {
+        guard outcome.failed > 0 else { return L("\(outcome.moved)개를 원래 폴더로 되돌렸습니다", "Put \(outcome.moved) item(s) back") }
+        let reason = outcome.firstError.map { "\n\($0)" } ?? ""
+        return L("\(outcome.failed)개를 되돌리지 못했습니다 (되돌림 \(outcome.moved)개)", "Could not put back \(outcome.failed) item(s) (put back \(outcome.moved))") + reason
     }
 
     static let readOnlyMessage = L("이 폴더에는 파일을 넣을 수 없습니다 (읽기 전용)\nGoogle Drive는 \"내 드라이브\"나 공유 드라이브 안의 폴더에 붙여넣으세요", "This folder is read-only, so nothing was moved\nIn Google Drive, paste into My Drive or a shared drive")

@@ -53,7 +53,7 @@ PolyMac is built to **work entirely on your own Mac**. It bundles powerful capab
 - File name and domain values inserted into templates have `/`, `:` and `..` replaced, so **paths can't escape** (RuleEngine.render).
 - The result of a rename action must be a **single-level file name**, and the executor resolves the move destination with `realpath` and checks that it is under the user's home.
 - **Symbolic links pointing outside the watched folder are not followed**.
-- Every operation leaves a record (log + undo list). Exception: when Finder refuses a cut-and-paste into or out of a cloud folder and PolyMac moves the items itself, it logs only the counts and there is no undo.
+- Every operation leaves a record (log + undo list). Exception: when Finder refuses a cut-and-paste into or out of a cloud folder and PolyMac moves the items itself, it logs only the counts and keeps the locations of the last move in memory for Undo, never on disk.
 
 ## 5. Administrator privileges (Uninstaller)
 - **No resident privilege escalation helper (PrivilegedHelperTool / SMJobBless) is installed.** Full Disk Access is not required either.
