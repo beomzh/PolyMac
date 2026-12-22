@@ -226,25 +226,30 @@ public final class FinderModule: PolyMacModule {
                 self.context.toast(Self.readOnlyMessage, duration: 5)
                 return
             }
-            let plan = CutMove.plan(files, into: folder)
-            self.context.logger.notice("cut move: cloud folder involved, moving \(plan.moves.count) item(s) directly (skipped \(plan.skipped))")
-            DispatchQueue.global(qos: .userInitiated).async {
-                let outcome = CutMove.perform(plan)
-                DispatchQueue.main.async {
-                    MainActor.assumeIsolated {
-                        self.context.logger.notice("cut move: moved=\(outcome.moved) failed=\(outcome.failed) skipped=\(outcome.skipped) error=\(outcome.firstErrorCode ?? "none", privacy: .public)")
-                        if !outcome.done.isEmpty { self.lastMoves = outcome.done }
-                        // 단추가 있으면 알림이 6초 이상 떠 있다. 놓쳐도 메뉴에서 되돌릴 수 있다.
-                        let moves = outcome.done
-                        let undo = Toast.Action(L("되돌리기", "Undo")) { self.undo(moves) }
-                        Toast.show(Self.moveMessage(outcome), duration: outcome.failed > 0 ? 5 : 2, actions: moves.isEmpty ? [] : [undo])
-                    }
+            self.moveDirectly(files, into: folder)
+        }
+    }
+
+    /// Finder를 거치지 않고 옮기고, 되돌리기 단추가 있는 알림을 띄운다.
+    func moveDirectly(_ files: [URL], into folder: URL) {
+        let plan = CutMove.plan(files, into: folder)
+        context.logger.notice("cut move: cloud folder involved, moving \(plan.moves.count) item(s) directly (skipped \(plan.skipped))")
+        DispatchQueue.global(qos: .userInitiated).async {
+            let outcome = CutMove.perform(plan)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self.context.logger.notice("cut move: moved=\(outcome.moved) failed=\(outcome.failed) skipped=\(outcome.skipped) error=\(outcome.firstErrorCode ?? "none", privacy: .public)")
+                    if !outcome.done.isEmpty { self.lastMoves = outcome.done }
+                    // 단추가 있으면 알림이 6초 이상 떠 있다. 놓쳐도 메뉴에서 되돌릴 수 있다.
+                    let moves = outcome.done
+                    let undo = Toast.Action(L("되돌리기", "Undo")) { self.undo(moves) }
+                    Toast.show(Self.moveMessage(outcome), duration: outcome.failed > 0 ? 5 : 2, actions: moves.isEmpty ? [] : [undo])
                 }
             }
         }
     }
 
-    @objc private func undoLastMove() { undo(lastMoves) }
+    @objc func undoLastMove() { undo(lastMoves) }
 
     /// 직접 옮긴 것을 원래 폴더로 되돌린다. 알림 단추와 메뉴에서 같은 이동을 두 번 되돌리지 않게 시작할 때 비운다.
     private func undo(_ moves: [CutMove.Move]) {

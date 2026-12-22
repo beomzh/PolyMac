@@ -2,6 +2,10 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-22 10:30]
+- [Added] - Tests/FinderModuleTests/UndoMoveTests.swift: press the real Undo button and menu item in a temporary folder, and check the same move cannot be undone twice
+- [Changed] - Sources/FinderModule/FinderModule.swift `moveDirectly`: split out of `moveCut` so the move and its notice can be tested without Finder or a cloud folder
+
 [2026-12-22 10:29]
 - [Changed] - GitHub: pushed `feat/undo-cloud-moves` and opened PR #64 (undo for cloud moves, 1.3.5)
 
