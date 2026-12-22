@@ -2,6 +2,9 @@
 
 Development history, one entry per commit. For user-facing summaries see GitHub Releases; the rules are in docs/RELEASING.md. Entries before 0.2.15 are in Korean.
 
+[2026-12-22 10:29]
+- [Changed] - GitHub: pushed `feat/undo-cloud-moves` and opened PR #64 (undo for cloud moves, 1.3.5)
+
 [2026-12-22 10:26]
 - [Added] - Sources/FinderModule/FinderModule.swift `undo`, `undoLastMove`: an Undo button on the notice and a menu item put back files PolyMac moved into or out of a cloud folder, since Finder's ⌘Z does not know about them
 - [Added] - Sources/FinderModule/CutMove.swift `undoPlan`, `stillUndoable`: restore original names without overwriting, and keep items that failed so undo can be retried
